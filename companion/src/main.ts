@@ -1,6 +1,6 @@
 import { decodeAprsAx25 } from "./aprs-decode";
 import { exportChirpCsv, importChirpCsv } from "./chirp-csv";
-import { flashFirmwareDFU, unpackFirmware } from "./dfu-flasher";
+import { flashFirmwareDFU, unpackFirmwareWithMeta } from "./dfu-flasher";
 import { decodeKissStream } from "./kiss";
 import {
   CHANNEL_COUNT,
@@ -420,10 +420,11 @@ fileFw.addEventListener("change", async () => {
   if (!file) return;
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const unpacked = unpackFirmware(bytes);
+    const { raw, version } = unpackFirmwareWithMeta(bytes);
     selectedFwPacked = bytes;
-    fwStatusEl.textContent = `Ready: ${file.name} (${unpacked.length} B padded, CRC-16 OK)`;
-    log(`Verified firmware image "${file.name}" (${unpacked.length} B).`);
+    const label = version ? ` — ${version}` : "";
+    fwStatusEl.textContent = `Ready: ${file.name}${label} (${raw.length} B padded, CRC-16 OK)`;
+    log(`Verified firmware image "${file.name}"${label} (${raw.length} B).`);
   } catch (err) {
     selectedFwPacked = null;
     fwStatusEl.textContent = `Invalid firmware: ${err instanceof Error ? err.message : String(err)}`;

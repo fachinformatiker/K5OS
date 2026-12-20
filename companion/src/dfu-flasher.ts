@@ -68,11 +68,19 @@ function packCommand(payload: Uint8Array): Uint8Array {
   return frame;
 }
 
+export interface UnpackedFirmware {
+  raw: Uint8Array;
+  /** Raw 16-byte header from 0x2000..0x2010 (e.g. "*K5OS v1.0") */
+  rawVersion: string;
+  /** Display label with leading '*' stripped (e.g. "K5OS v1.0") */
+  version: string;
+}
+
 /**
- * Unpack a UV-K5 *.packed.bin image (validates CRC-16/XMODEM, strips 16 B version header,
+ * Unpack a UV-K5 *.packed.bin image (validates CRC-16/XMODEM, extracts 16 B version header,
  * and returns the raw firmware bytes padded to a 256-byte page boundary).
  */
-export function unpackFirmware(packed: Uint8Array): Uint8Array {
+export function unpackFirmwareWithMeta(packed: Uint8Array): UnpackedFirmware {
   if (packed.length < 0x2012) {
     throw new Error("Firmware file is too small to be a valid .packed.bin image.");
   }
@@ -88,6 +96,13 @@ export function unpackFirmware(packed: Uint8Array): Uint8Array {
   for (let i = 0; i < body.length; i++) {
     plain[i] = body[i] ^ FW_OBFUSCATION[i % FW_OBFUSCATION.length];
   }
+  const verSlice = plain.subarray(0x2000, 0x2010);
+  const nulIdx = verSlice.indexOf(0);
+  const rawVersion = new TextDecoder()
+    .decode(nulIdx >= 0 ? verSlice.subarray(0, nulIdx) : verSlice)
+    .replace(/[^\x20-\x7e]/g, "")
+    .trim();
+  const version = rawVersion.replace(/^\*+/, "").trim();
   const raw = new Uint8Array(plain.length - 16);
   raw.set(plain.subarray(0, 0x2000), 0);
   raw.set(plain.subarray(0x2010), 0x2000);
@@ -97,7 +112,11 @@ export function unpackFirmware(packed: Uint8Array): Uint8Array {
   const paddedLen = Math.ceil(raw.length / 256) * 256;
   const padded = new Uint8Array(paddedLen);
   padded.set(raw, 0);
-  return padded;
+  return { raw: padded, rawVersion, version };
+}
+
+export function unpackFirmware(packed: Uint8Array): Uint8Array {
+  return unpackFirmwareWithMeta(packed).raw;
 }
 
 async function readFrame(
@@ -145,8 +164,9 @@ export async function flashFirmwareDFU(
   onProgress: (fraction: number, status: string) => void,
   onLog?: (msg: string) => void,
 ): Promise<void> {
-  const raw = unpackFirmware(packed);
-  onLog?.(`Unpacked firmware: ${raw.length} B (${raw.length / 256} pages of 256 B).`);
+  const { raw, rawVersion, version } = unpackFirmwareWithMeta(packed);
+  const fwLabel = version || "firmware";
+  onLog?.(`Unpacked firmware "${fwLabel}": ${raw.length} B (${raw.length / 256} pages of 256 B).`);
   await port.open({ baudRate: 38400 });
   if (!port.readable || !port.writable) {
     throw new Error("Serial port streams are unavailable.");
@@ -190,7 +210,8 @@ export async function flashFirmwareDFU(
     const hv = new DataView(hello.buffer);
     hv.setUint16(0, MSG_BL_VERSION, true);
     hv.setUint16(2, 16, true);
-    hello.set(new TextEncoder().encode("*K5OS v1.0"), 4);
+    const helloVer = (rawVersion || "*K5OS").slice(0, 16);
+    hello.set(new TextEncoder().encode(helloVer), 4);
     await writer.write(packCommand(hello));
 
     // 3. Write 256-byte pages via 0x0519 and WAIT for 0x051A ACK on every page
@@ -233,7 +254,7 @@ export async function flashFirmwareDFU(
       onProgress((page + 1) / totalPages, `Verified page ${page + 1}/${totalPages}...`);
     }
 
-    onProgress(1, "Flash verified complete! Radio is rebooting into K5OS v1.0.");
+    onProgress(1, `Flash verified complete! Radio is rebooting into ${fwLabel}.`);
   } finally {
     try {
       await reader.cancel();
