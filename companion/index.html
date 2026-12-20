@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>K5OS Companion — Calibration Backup</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <header class="hero">
+        <div class="badge">UV-K5 V1 · DP32G030 · READ-ONLY</div>
+        <h1>K5OS Companion</h1>
+        <p class="subtitle">
+          Safely read and double-verify your radio's 8 KB EEPROM and factory
+          calibration sectors (<code>0x1E00–0x1FFF</code>) before flashing
+          custom firmware.
+        </p>
+      </header>
+
+      <section class="panel">
+        <div class="controls">
+          <button id="btn-connect" class="btn primary">Connect Radio</button>
+          <button id="btn-backup" class="btn" disabled>
+            Read &amp; Verify Backup
+          </button>
+          <button id="btn-download-full" class="btn" disabled>
+            Download 8 KB EEPROM
+          </button>
+          <button id="btn-download-cal" class="btn" disabled>
+            Download 512 B Calibration
+          </button>
+        </div>
+
+        <div class="status-row">
+          <span id="status-dot" class="dot"></span>
+          <span id="status-text">Disconnected</span>
+          <span id="fw-version" class="mono muted"></span>
+        </div>
+
+        <div class="progress-wrap" aria-hidden="true">
+          <div id="progress-bar" class="progress-bar"></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Codeplug &amp; Legacy Import</h2>
+        <div class="controls">
+          <button id="btn-read-radio" class="btn" disabled>Read from Radio</button>
+          <button id="btn-new-k5os" class="btn">New Blank Codeplug</button>
+          <label class="btn" for="file-import">
+            Import (.bin / .img / .k5os / .csv)
+          </label>
+          <input id="file-import" type="file" accept=".bin,.img,.k5os,.csv" hidden />
+          <button id="btn-export-csv" class="btn" disabled>
+            Export CSV
+          </button>
+          <button id="btn-export-k5os" class="btn primary" disabled>
+            Export K5OS Codeplug (.k5os.bin)
+          </button>
+          <button id="btn-write-k5os" class="btn" disabled>
+            Write to Radio (0x0000–0x1DFF)
+          </button>
+        </div>
+        <div id="import-summary" class="mono muted" style="margin-left: 0">
+          No codeplug loaded yet.
+        </div>
+        <div class="table-wrap">
+          <table class="ch-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>RX (MHz)</th>
+                <th>Offset (MHz)</th>
+                <th>Mod</th>
+                <th>BW</th>
+                <th>Power</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ch-tbody"></tbody>
+          </table>
+        </div>
+        <div class="controls">
+          <button id="btn-add-ch" class="btn" disabled>+ Add Channel</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Global Radio Settings</h2>
+        <div class="grid-form">
+          <label class="field">
+            <span>Squelch (0–9)</span>
+            <input id="set-sql" type="number" min="0" max="9" value="2" />
+          </label>
+          <label class="field">
+            <span>TX Timeout</span>
+            <input id="set-tot" type="number" min="5" max="179" value="60" />
+          </label>
+          <label class="field">
+            <span>Mic Gain (0–4)</span>
+            <input id="set-mic" type="number" min="0" max="4" value="3" />
+          </label>
+          <label class="field">
+            <span>Battery Save (0–5)</span>
+            <input id="set-save" type="number" min="0" max="5" value="4" />
+          </label>
+          <label class="field">
+            <span>Backlight Time (s)</span>
+            <input id="set-bltime" type="number" min="0" max="61" value="10" />
+          </label>
+          <label class="field">
+            <span>Dual Watch (0–2)</span>
+            <input id="set-dw" type="number" min="0" max="2" value="1" />
+          </label>
+          <label class="field">
+            <span>Channel Display</span>
+            <select id="set-mdf">
+              <option value="0">Frequency only</option>
+              <option value="1">Channel #</option>
+              <option value="2">Name only</option>
+              <option value="3" selected>Name + Frequency</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Set All Ch Power</span>
+            <select id="set-all-pwr">
+              <option value="">— pick to apply —</option>
+              <option value="1">LOW 1</option>
+              <option value="2">LOW 2 (125mW)</option>
+              <option value="3">LOW 3</option>
+              <option value="4">LOW 4</option>
+              <option value="5">LOW 5</option>
+              <option value="6">MID (~1.5W)</option>
+              <option value="7">HIGH (~5W)</option>
+            </select>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>APRS Beacon Config (<code>0x17A0–0x17DF</code>)</h2>
+        <div class="grid-form">
+          <label class="field">
+            <span>Callsign</span>
+            <input id="aprs-call" type="text" maxlength="6" placeholder="N0CALL" />
+          </label>
+          <label class="field">
+            <span>SSID</span>
+            <input id="aprs-ssid" type="number" min="0" max="15" value="7" />
+          </label>
+          <label class="field">
+            <span>Digipeater Path</span>
+            <input id="aprs-path" type="text" maxlength="6" value="WIDE1" />
+          </label>
+          <label class="field">
+            <span>Path SSID</span>
+            <input id="aprs-path-ssid" type="number" min="0" max="15" value="1" />
+          </label>
+          <label class="field">
+            <span>Latitude (°)</span>
+            <input id="aprs-lat" type="number" step="0.0001" placeholder="52.5200" />
+          </label>
+          <label class="field">
+            <span>Longitude (°)</span>
+            <input id="aprs-lon" type="number" step="0.0001" placeholder="13.4050" />
+          </label>
+          <label class="field field-wide">
+            <span>Comment (Default)</span>
+            <input id="aprs-comment" type="text" maxlength="34" value="K5OS v1.0" />
+          </label>
+          <label class="field field-wide">
+            <span>Preset 1 (On-radio selectable)</span>
+            <input id="aprs-p1" type="text" maxlength="31" placeholder="QRV Portable" />
+          </label>
+          <label class="field field-wide">
+            <span>Preset 2 (On-radio selectable)</span>
+            <input id="aprs-p2" type="text" maxlength="31" placeholder="SOTA Summit" />
+          </label>
+          <label class="field field-wide">
+            <span>Preset 3 (On-radio selectable)</span>
+            <input id="aprs-p3" type="text" maxlength="31" placeholder="Mobile / En route" />
+          </label>
+          <label class="check">
+            <input id="aprs-enabled" type="checkbox" />
+            <span>Enable APRS beacon config</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Zones</h2>
+        <div class="controls">
+          <button id="btn-add-zone" class="btn" disabled>+ Add Zone</button>
+        </div>
+        <div id="zone-list" class="log" style="min-height: 80px; max-height: 180px"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Codeplug Profiles (Saved in Browser)</h2>
+        <div class="controls">
+          <input id="profile-name" type="text" maxlength="24" placeholder="Profile name (e.g. Home)" style="background:#0e131b;border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.45rem 0.7rem;font-size:0.9rem" />
+          <button id="btn-save-profile" class="btn" disabled>Save Profile</button>
+        </div>
+        <div id="profile-list" class="controls"></div>
+      </section>
+
+      <section class="panel">
+        <h2>KISS Packet Monitor (Live Serial)</h2>
+        <div class="controls">
+          <button id="btn-kiss-listen" class="btn">Listen KISS (38400)</button>
+          <button id="btn-kiss-clear" class="btn">Clear</button>
+        </div>
+        <pre id="kiss-log" class="log" style="min-height: 90px; max-height: 180px"></pre>
+      </section>
+
+      <section class="panel">
+        <h2>Firmware Flasher (DFU Mode)</h2>
+        <div class="controls">
+          <label class="btn" for="file-fw">Select .packed.bin</label>
+          <input id="file-fw" type="file" accept=".bin" hidden />
+          <button id="btn-flash-fw" class="btn primary" disabled>
+            Flash Firmware (DFU)
+          </button>
+        </div>
+        <div class="controls">
+          <label class="check">
+            <input id="chk-backup-confirmed" type="checkbox" />
+            <span>I have saved a verified Calibration Backup</span>
+          </label>
+        </div>
+        <div id="fw-status" class="mono muted" style="margin-left: 0">
+          No firmware image selected. Hold PTT while powering on for DFU mode.
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="status-row">
+          <h2 style="margin: 0">Full Log</h2>
+          <button id="btn-clear-log" class="btn" style="margin-left: auto">
+            Clear Log
+          </button>
+        </div>
+        <pre id="log" class="log log-full"></pre>
+      </section>
+
+      <footer class="note">
+        Requires a Web Serial-capable browser (Chrome / Edge / Chromium) and a
+        Kenwood K1 USB programming cable at 38,400 baud. This build performs
+        <strong>read-only</strong> operations only.
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

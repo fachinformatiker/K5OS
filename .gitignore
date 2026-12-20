@@ -1,0 +1,18 @@
+# Personal radio backups — never commit!
+from_radio*/
+*.eeprom*.bin
+*calibration*.bin
+
+# OS / editor
+.DS_Store
+
+# Companion App build & deps
+companion/node_modules/
+companion/dist/
+
+# Firmware build artifacts
+firmware/*.o
+firmware/*.d
+firmware/k5os
+firmware/k5os.bin
+firmware/k5os.packed.bin

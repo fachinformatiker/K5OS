@@ -1,0 +1,53 @@
+name: K5OS CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install ARM GCC toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi python3 make
+
+      - name: Build K5OS firmware
+        working-directory: firmware
+        run: |
+          make -j$(nproc)
+          ls -lh k5os*.bin
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: k5os-firmware
+          path: firmware/k5os*.bin
+
+  companion:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install and build companion app
+        working-directory: companion
+        run: |
+          npm install
+          npm run build
+
+      - name: Upload companion artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: k5os-companion
+          path: companion/dist
