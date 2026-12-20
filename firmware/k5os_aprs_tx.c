@@ -101,6 +101,27 @@ bool K5OS_APRS_SendPositionBeacon(
     return true;
 }
 
+static void aprs_show_banner(const char *title, const char *text)
+{
+    UI_DisplayClear();
+    UI_PrintStringSmallNormal(title, 0, 127, 1);
+    UI_PrintStringSmallNormal(text, 0, 127, 3);
+    ST7565_BlitFullScreen();
+}
+
+static void aprs_tx_begin(void)
+{
+    RADIO_SetTxParameters();
+    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, true);
+}
+
+static void aprs_tx_end(void)
+{
+    BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
+    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, false);
+    RADIO_SetupRegisters(true);
+}
+
 void K5OS_APRS_TriggerBeacon(void)
 {
     K5OS_APRS_Config_t cfg;
@@ -127,13 +148,8 @@ void K5OS_APRS_TriggerBeacon(void)
         comment = preset_buf;
     }
 
-    UI_DisplayClear();
-    UI_PrintStringSmallNormal("TX APRS", 0, 127, 1);
-    UI_PrintStringSmallNormal(comment, 0, 127, 3);
-    ST7565_BlitFullScreen();
-
-    RADIO_SetTxParameters();
-    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, true);
+    aprs_show_banner("TX APRS", comment);
+    aprs_tx_begin();
 
     K5OS_APRS_SendPositionBeacon(
         &src,
@@ -145,9 +161,7 @@ void K5OS_APRS_TriggerBeacon(void)
         cfg.sym_code ? cfg.sym_code : '>',
         comment);
 
-    BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
-    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, false);
-    RADIO_SetupRegisters(true);
+    aprs_tx_end();
 
     SYSTEM_DelayMs(900);
     gUpdateStatus = true;
@@ -166,10 +180,7 @@ void K5OS_APRS_CyclePreset(void)
         strcpy(text, "(default)");
     }
 
-    UI_DisplayClear();
-    UI_PrintStringSmallNormal(title, 0, 127, 1);
-    UI_PrintStringSmallNormal(text, 0, 127, 3);
-    ST7565_BlitFullScreen();
+    aprs_show_banner(title, text);
     SYSTEM_DelayMs(900);
 
     gUpdateStatus = true;
@@ -240,11 +251,8 @@ bool K5OS_KISS_PollByte(uint8_t byte)
         return false;
     }
 
-    RADIO_SetTxParameters();
-    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, true);
+    aprs_tx_begin();
     K5OS_APRS_TransmitBitstream(bits, bit_count);
-    BK4819_ToggleGpioOut(BK4819_GPIO1_PIN29_PA_ENABLE, false);
-    BK4819_ToggleGpioOut(BK4819_GPIO5_PIN1_RED, false);
-    RADIO_SetupRegisters(true);
+    aprs_tx_end();
     return true;
 }

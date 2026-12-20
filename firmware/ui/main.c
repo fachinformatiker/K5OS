@@ -81,6 +81,20 @@ const char *VfoStateStr[] = {
 
 // ***************************************************************************
 
+static void BlitMainWithFrame(void)
+{
+    /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
+    const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
+    for (uint8_t r = 0; r < 3u; r++) {
+        gFrameBuffer[top_row + r][0] |= 0xFFu;
+        gFrameBuffer[top_row + r][1] |= 0xFFu;
+    }
+    for (uint8_t x = 0; x < LCD_WIDTH; x++) {
+        gFrameBuffer[3][x] |= 0x08u;
+    }
+    ST7565_BlitFullScreen();
+}
+
 static void DrawSmallAntennaAndBars(uint8_t *p, unsigned int level)
 {
     if(level>6)
@@ -233,19 +247,7 @@ void UI_DisplayAudioBar(void)
         DrawLevelBar(2, line, barsOld, 25);
 
         if (gCurrentFunction == FUNCTION_TRANSMIT)
-            /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    {
-        const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
-        for (uint8_t r = 0; r < 3u; r++) {
-            gFrameBuffer[top_row + r][0] |= 0xFFu;
-            gFrameBuffer[top_row + r][1] |= 0xFFu;
-        }
-        for (uint8_t x = 0; x < LCD_WIDTH; x++) {
-            gFrameBuffer[3][x] |= 0x08u;
-        }
-    }
-
-    ST7565_BlitFullScreen();
+            BlitMainWithFrame();
     }
 }
 #endif
@@ -428,19 +430,7 @@ void DisplayRSSIBar(const bool now)
         memset(pLine, 0, 23);
     DrawSmallAntennaAndBars(pLine, Level);
     if (now)
-        /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    {
-        const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
-        for (uint8_t r = 0; r < 3u; r++) {
-            gFrameBuffer[top_row + r][0] |= 0xFFu;
-            gFrameBuffer[top_row + r][1] |= 0xFFu;
-        }
-        for (uint8_t x = 0; x < LCD_WIDTH; x++) {
-            gFrameBuffer[3][x] |= 0x08u;
-        }
-    }
-
-    ST7565_BlitFullScreen();
+        BlitMainWithFrame();
 #endif
 
 }
@@ -560,19 +550,7 @@ void UI_DisplayMain(void)
 
     if(gLowBattery && !gLowBatteryConfirmed) {
         UI_DisplayPopup("LOW BATTERY");
-        /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    {
-        const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
-        for (uint8_t r = 0; r < 3u; r++) {
-            gFrameBuffer[top_row + r][0] |= 0xFFu;
-            gFrameBuffer[top_row + r][1] |= 0xFFu;
-        }
-        for (uint8_t x = 0; x < LCD_WIDTH; x++) {
-            gFrameBuffer[3][x] |= 0x08u;
-        }
-    }
-
-    ST7565_BlitFullScreen();
+        BlitMainWithFrame();
         return;
     }
 
@@ -581,19 +559,7 @@ void UI_DisplayMain(void)
     {   // tell user how to unlock the keyboard
         UI_PrintString("Long press #", 0, LCD_WIDTH, 1, 8);
         UI_PrintString("to unlock",    0, LCD_WIDTH, 3, 8);
-        /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    {
-        const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
-        for (uint8_t r = 0; r < 3u; r++) {
-            gFrameBuffer[top_row + r][0] |= 0xFFu;
-            gFrameBuffer[top_row + r][1] |= 0xFFu;
-        }
-        for (uint8_t x = 0; x < LCD_WIDTH; x++) {
-            gFrameBuffer[3][x] |= 0x08u;
-        }
-    }
-
-    ST7565_BlitFullScreen();
+        BlitMainWithFrame();
         return;
     }
 #else
@@ -1560,19 +1526,7 @@ void UI_DisplayMain(void)
     //#endif
 #endif
 
-    /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    {
-        const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
-        for (uint8_t r = 0; r < 3u; r++) {
-            gFrameBuffer[top_row + r][0] |= 0xFFu;
-            gFrameBuffer[top_row + r][1] |= 0xFFu;
-        }
-        for (uint8_t x = 0; x < LCD_WIDTH; x++) {
-            gFrameBuffer[3][x] |= 0x08u;
-        }
-    }
-
-    ST7565_BlitFullScreen();
+    BlitMainWithFrame();
 }
 
 // ***************************************************************************
