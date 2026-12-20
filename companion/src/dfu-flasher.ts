@@ -190,7 +190,7 @@ export async function flashFirmwareDFU(
     const hv = new DataView(hello.buffer);
     hv.setUint16(0, MSG_BL_VERSION, true);
     hv.setUint16(2, 16, true);
-    hello.set(new TextEncoder().encode("*K5OS v0.5"), 4);
+    hello.set(new TextEncoder().encode("*K5OS v1.0"), 4);
     await writer.write(packCommand(hello));
 
     // 3. Write 256-byte pages via 0x0519 and WAIT for 0x051A ACK on every page
@@ -233,7 +233,7 @@ export async function flashFirmwareDFU(
       onProgress((page + 1) / totalPages, `Verified page ${page + 1}/${totalPages}...`);
     }
 
-    onProgress(1, "Flash verified complete! Radio is rebooting into K5OS v0.5.");
+    onProgress(1, "Flash verified complete! Radio is rebooting into K5OS v1.0.");
   } finally {
     try {
       await reader.cancel();
