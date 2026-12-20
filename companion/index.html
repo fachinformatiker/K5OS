@@ -3,18 +3,18 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>K5OS Companion — Calibration Backup</title>
+    <title>K5OS Companion — UV-K5 V1 Codeplug &amp; DFU Tool</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <main class="shell">
       <header class="hero">
-        <div class="badge">UV-K5 V1 · DP32G030 · READ-ONLY</div>
+        <div class="badge">UV-K5 V1 · DP32G030 · CALIBRATION PROTECTED</div>
         <h1>K5OS Companion</h1>
         <p class="subtitle">
-          Safely read and double-verify your radio's 8 KB EEPROM and factory
-          calibration sectors (<code>0x1E00–0x1FFF</code>) before flashing
-          custom firmware.
+          Back up your factory calibration sectors (<code>0x1E00–0x1FFF</code>),
+          edit and write <strong>K5OS Codeplug v1</strong> (with APRS &amp; legacy
+          CHIRP import), monitor KISS packets, and flash firmware via DFU.
           · <a href="https://github.com/fachinformatiker/K5OS" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">GitHub Repository</a>
         </p>
       </header>
@@ -248,8 +248,8 @@
 
       <footer class="note">
         Requires a Web Serial-capable browser (Chrome / Edge / Chromium) and a
-        Kenwood K1 USB programming cable at 38,400 baud. This build performs
-        <strong>read-only</strong> operations only.
+        Kenwood K1 USB programming cable at 38,400 baud. Factory calibration
+        sectors (<code>0x1E00–0x1FFF</code>) are always protected from writes.
         <br />
         <a href="https://github.com/fachinformatiker/K5OS" target="_blank" rel="noopener noreferrer" style="color: inherit; text-decoration: underline;">github.com/fachinformatiker/K5OS</a>
       </footer>
