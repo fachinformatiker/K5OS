@@ -2,6 +2,8 @@
 
 **K5OS v1.0** is a custom firmware and browser-based Web Serial **Companion App** for the stock Quansheng **UV-K5 V1** (`DP32G030`, bootloader `2.00.06`), forked from **F4HWN Base** (`armel/uv-k5-firmware-custom`, Apache-2.0).
 
+**Web Companion:** [https://fachinformatiker.github.io/K5OS/](https://fachinformatiker.github.io/K5OS/) (Chrome / Edge / Chromium)
+
 Inspired by Ferrite on the Radtel RT-950 Pro, **K5OS** pairs a **crystal-locked Bell 202 APRS TX stack**, **CRC-32-protected custom Codeplug v1** (with named **Zones** and **Legacy Import**), **Spectrum / band scope**, and **hard EEPROM write-protection** with a zero-install Web Serial **Companion App**.
 
 ## Docs
@@ -28,6 +30,8 @@ make -C firmware -j4
 ```
 
 ## Companion App (Web Serial)
+Live hosted version: **[https://fachinformatiker.github.io/K5OS/](https://fachinformatiker.github.io/K5OS/)**
+
 ```bash
 npm --prefix companion install
 npm --prefix companion run dev     # Chrome / Edge / Chromium
