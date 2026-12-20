@@ -150,9 +150,14 @@ function populateAprsForm(aprs: K5Codeplug["aprs"]): void {
 let client: Uvk5Client | null = null;
 let verifiedDump: Uint8Array | null = null;
 let loadedCodeplug: K5Codeplug | null = null;
+let connectedFwVersion = "";
+
+function isK5osConnected(): boolean {
+  return connectedFwVersion.toUpperCase().includes("K5OS");
+}
 
 function updateWriteGate(): void {
-  const backupOk = Boolean(verifiedDump) || chkBackupConfirmed.checked;
+  const backupOk = isK5osConnected() || Boolean(verifiedDump) || chkBackupConfirmed.checked;
   const ready = Boolean(client && loadedCodeplug && backupOk);
   btnWriteK5os.disabled = !ready;
   btnReadRadio.disabled = !client;
@@ -161,7 +166,7 @@ function updateWriteGate(): void {
   } else if (!loadedCodeplug) {
     btnWriteK5os.title = "Click Read from Radio, Import, or New Blank Codeplug first";
   } else if (!backupOk) {
-    btnWriteK5os.title = "Run Read & Verify Backup OR check 'I have saved a verified Calibration Backup' below";
+    btnWriteK5os.title = "Non-K5OS firmware detected — run Read & Verify Backup or confirm Calibration Backup below";
   } else {
     btnWriteK5os.title = "Write K5OS Codeplug v1 to 0x0000-0x1DFF (calibration untouched)";
   }
@@ -203,6 +208,7 @@ btnConnect.addEventListener("click", async () => {
       client = null;
       btnConnect.textContent = "Connect Radio";
       btnBackup.disabled = true;
+      connectedFwVersion = "";
       updateWriteGate();
       setStatus("Disconnected");
       fwVersion.textContent = "";
@@ -215,6 +221,7 @@ btnConnect.addEventListener("click", async () => {
     await client.open();
     const info = await client.handshake();
 
+    connectedFwVersion = info.version;
     setStatus("Connected", "ok");
     fwVersion.textContent = `FW: ${info.version}`;
     btnConnect.textContent = "Disconnect";
@@ -413,7 +420,10 @@ function updateFlashGate(): void {
   updateWriteGate();
 }
 
-chkBackupConfirmed.addEventListener("change", updateFlashGate);
+chkBackupConfirmed.addEventListener("change", () => {
+  updateFlashGate();
+  updateWriteGate();
+});
 
 fileFw.addEventListener("change", async () => {
   const file = fileFw.files?.[0];
@@ -836,7 +846,7 @@ btnExportK5os.addEventListener("click", () => {
 });
 
 btnWriteK5os.addEventListener("click", async () => {
-  const backupOk = Boolean(verifiedDump) || chkBackupConfirmed.checked;
+  const backupOk = isK5osConnected() || Boolean(verifiedDump) || chkBackupConfirmed.checked;
   if (!client || !backupOk || !loadedCodeplug) return;
   btnWriteK5os.disabled = true;
   progressBar.style.width = "0%";
