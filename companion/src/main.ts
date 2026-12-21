@@ -1170,10 +1170,25 @@ btnLoadRelease.addEventListener("click", async () => {
   if (!url) return;
   btnLoadRelease.disabled = true;
   try {
-    log(`Downloading ${url}...`);
-    const resp = await fetch(url);
-    if (!resp.ok) throw new Error(`Download HTTP ${resp.status}`);
-    const bytes = new Uint8Array(await resp.arrayBuffer());
+    let bytes: Uint8Array | null = null;
+    // Try same-origin Pages copy first for the latest release (avoids GitHub CORS)
+    if (selRelease.selectedIndex === 0) {
+      try {
+        const localResp = await fetch("./k5os.packed.bin");
+        if (localResp.ok) {
+          bytes = new Uint8Array(await localResp.arrayBuffer());
+          log("Loaded latest k5os.packed.bin directly from GitHub Pages (same-origin).");
+        }
+      } catch {
+        // fall through to GitHub release URL
+      }
+    }
+    if (!bytes) {
+      log(`Downloading ${url}...`);
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`Download HTTP ${resp.status}`);
+      bytes = new Uint8Array(await resp.arrayBuffer());
+    }
     const { raw, version } = unpackFirmwareWithMeta(bytes);
     const hash = await sha256Hex(bytes);
     selectedFwPacked = bytes;
@@ -1181,8 +1196,16 @@ btnLoadRelease.addEventListener("click", async () => {
     fwStatusEl.textContent = `Ready${label} (${raw.length} B padded, CRC-16 OK, SHA-256 ${hash.slice(0, 12)}…)`;
     log(`Loaded release firmware${label} (SHA-256: ${hash}).`);
   } catch (err) {
-    fwStatusEl.textContent = `Release load failed: ${err instanceof Error ? err.message : String(err)}`;
-    log(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+    const a = document.createElement("a");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.click();
+    fwStatusEl.textContent = `GitHub blocked direct browser fetch (CORS). Download opened — then choose it via "Select .packed.bin".`;
+    log(
+      `GitHub blocks cross-origin fetch (CORS) on release binaries (${err instanceof Error ? err.message : String(err)}). ` +
+        `Opened direct download instead — save it and pick it with "Select .packed.bin".`,
+    );
   } finally {
     btnLoadRelease.disabled = false;
     updateFlashGate();
