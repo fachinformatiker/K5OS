@@ -110,6 +110,14 @@ static void aprs_show_banner(const char *title, const char *text)
     ST7565_BlitFullScreen();
 }
 
+static void aprs_show_banner_hold(const char *title, const char *text)
+{
+    aprs_show_banner(title, text);
+    SYSTEM_DelayMs(900);
+    gUpdateStatus = true;
+    gUpdateDisplay = true;
+}
+
 static void aprs_tx_begin(void)
 {
     RADIO_SetTxParameters();
@@ -185,9 +193,7 @@ void K5OS_APRS_TriggerBeacon(void)
 
     if ((cfg.flags & K5OS_APRS_FLAG_FREQ_GUARD) && gTxVfo && gTxVfo->pTX &&
         !K5OS_Codeplug_IsAprsFreqAllowed(gTxVfo->pTX->Frequency)) {
-        aprs_show_banner("APRS GUARD", "NON-APRS FREQ");
-        SYSTEM_DelayMs(900);
-        gUpdateDisplay = true;
+        aprs_show_banner_hold("APRS GUARD", "NON-APRS FREQ");
         return;
     }
 
@@ -241,11 +247,7 @@ void K5OS_APRS_CyclePreset(void)
         strcpy(text, "(default)");
     }
 
-    aprs_show_banner(title, text);
-    SYSTEM_DelayMs(900);
-
-    gUpdateStatus = true;
-    gUpdateDisplay = true;
+    aprs_show_banner_hold(title, text);
 }
 
 void K5OS_APRS_ToggleAutoBeacon(void)
@@ -267,10 +269,7 @@ void K5OS_APRS_ToggleAutoBeacon(void)
         s_beacon_countdown = 0u;
     }
 
-    aprs_show_banner("AUTO BEACON", state);
-    SYSTEM_DelayMs(900);
-    gUpdateStatus = true;
-    gUpdateDisplay = true;
+    aprs_show_banner_hold("AUTO BEACON", state);
 }
 
 void K5OS_APRS_AutoBeaconTick1s(bool channel_busy)
