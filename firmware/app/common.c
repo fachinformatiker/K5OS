@@ -1,6 +1,7 @@
 #include "app/chFrScanner.h"
 #include "audio.h"
 #include "functions.h"
+#include "k5os_aprs_tx.h"
 #include "misc.h"
 #include "settings.h"
 #include "ui/ui.h"
@@ -24,6 +25,7 @@ void COMMON_KeypadLockToggle()
 
 void COMMON_SwitchVFOs()
 {
+    K5OS_Fox_Stop();
 #ifdef ENABLE_SCAN_RANGES    
     gScanRangeStart = 0;
 #endif
@@ -43,6 +45,7 @@ void COMMON_SwitchVFOs()
 
 void COMMON_SwitchVFOMode()
 {
+    K5OS_Fox_Stop();
 #ifdef ENABLE_NOAA
     if (gEeprom.VFO_OPEN && !IS_NOAA_CHANNEL(gTxVfo->CHANNEL_SAVE))
 #else

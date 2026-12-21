@@ -25,6 +25,12 @@
 #define K5OS_APRS_PRESET_SIZE   32u
 #define K5OS_APRS_FREQS_OFFSET  0x1840u
 #define K5OS_APRS_FREQ_COUNT    8u
+#define K5OS_FOX_OFFSET         0x1860u
+#define K5OS_FOX_SIZE           32u
+#define K5OS_VFO_STATE_OFFSET   0x1880u
+#define K5OS_VFO_STATE_SIZE     16u
+#define K5OS_WELCOME_OFFSET     0x18C0u
+#define K5OS_WELCOME_SIZE       16u
 #define K5OS_CAL_START          0x1E00u
 
 #define K5OS_SCHEMA_VERSION     1u
@@ -98,6 +104,26 @@ typedef struct __attribute__((packed)) {
     char     comment[35];
 } K5OS_APRS_Config_t;
 
+typedef struct __attribute__((packed)) {
+    uint16_t repeat_sec;
+    uint8_t  flags;
+    uint8_t  wpm;
+    char     text[28];
+} K5OS_Fox_Config_t;
+
+typedef struct __attribute__((packed)) {
+    uint32_t rx_freq_10hz;
+    uint8_t  step_idx;
+    uint8_t  modulation;
+    uint8_t  bandwidth;
+    uint8_t  tx_power;
+    uint8_t  band;
+    uint8_t  is_mr;
+    uint8_t  mr_ch;
+    uint8_t  flags;
+    uint8_t  reserved[4];
+} K5OS_VfoState_t;
+
 extern bool gK5OS_CodeplugValid;
 extern bool gK5OS_AprsEnabled;
 extern bool gK5OS_AutoBeaconActive;
@@ -111,8 +137,14 @@ bool     K5OS_Codeplug_WriteSettings(const K5OS_Settings_t *in);
 bool     K5OS_Codeplug_ReadZone(uint8_t zone_idx, K5OS_Zone_t *out);
 bool     K5OS_Codeplug_ReadChannel(uint8_t ch_idx, K5OS_Channel_t *out);
 bool     K5OS_Codeplug_ReadAprsConfig(K5OS_APRS_Config_t *out);
+bool     K5OS_Codeplug_WriteAprsConfig(const K5OS_APRS_Config_t *in);
 bool     K5OS_Codeplug_ReadAprsPreset(uint8_t idx, char out[32]);
 bool     K5OS_Codeplug_IsAprsFreqAllowed(uint32_t freq_10hz);
+bool     K5OS_Codeplug_ReadFoxConfig(K5OS_Fox_Config_t *out);
+bool     K5OS_Codeplug_WriteFoxConfig(const K5OS_Fox_Config_t *in);
+bool     K5OS_Codeplug_ReadVfoState(uint8_t vfo, K5OS_VfoState_t *out);
+bool     K5OS_Codeplug_WriteVfoState(uint8_t vfo, const K5OS_VfoState_t *in);
+bool     K5OS_Codeplug_ReadWelcome(char line0[16], char line1[16]);
 bool     K5OS_Codeplug_BitmapHas(const uint8_t bitmap[20], uint8_t ch_idx);
 
 #endif /* K5OS_CODEPLUG_H */

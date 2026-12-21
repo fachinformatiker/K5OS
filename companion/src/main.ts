@@ -138,6 +138,37 @@ const aprsP3 = document.getElementById("aprs-p3") as HTMLInputElement;
 const aprsBeaconSec = document.getElementById("aprs-beacon-sec") as HTMLInputElement;
 const aprsAllowedFreqsInput = document.getElementById("aprs-allowed-freqs") as HTMLInputElement;
 const aprsEnabled = document.getElementById("aprs-enabled") as HTMLInputElement;
+const foxTextInput = document.getElementById("fox-text") as HTMLInputElement;
+const foxRepeatInput = document.getElementById("fox-repeat") as HTMLInputElement;
+const foxWpmInput = document.getElementById("fox-wpm") as HTMLInputElement;
+const welcome0Input = document.getElementById("welcome-0") as HTMLInputElement;
+const welcome1Input = document.getElementById("welcome-1") as HTMLInputElement;
+
+function readWelcomeForm(): [string, string] | undefined {
+  const l0 = welcome0Input.value.trim();
+  const l1 = welcome1Input.value.trim();
+  return l0 || l1 ? [l0, l1] : undefined;
+}
+
+function populateWelcomeForm(welcome?: [string, string]): void {
+  welcome0Input.value = welcome?.[0] || "";
+  welcome1Input.value = welcome?.[1] || "";
+}
+
+function readFoxForm(): K5Codeplug["fox"] {
+  return {
+    text: (foxTextInput.value.trim() || "MOE").toUpperCase(),
+    repeatSec: Math.max(5, Math.min(3600, Number(foxRepeatInput.value) || 30)),
+    wpm: Math.max(5, Math.min(40, Number(foxWpmInput.value) || 15)),
+    enabled: true,
+  };
+}
+
+function populateFoxForm(fox?: K5Codeplug["fox"]): void {
+  foxTextInput.value = fox?.text || "MOE";
+  foxRepeatInput.value = String(fox?.repeatSec || 30);
+  foxWpmInput.value = String(fox?.wpm || 15);
+}
 
 const DEFAULT_APRS_FREQS_MHZ = [144.8, 144.39, 145.175, 144.66, 432.5, 433.8];
 
@@ -836,6 +867,8 @@ function summarizeCodeplug(cp: K5Codeplug, origin: string): void {
   populateAprsForm(cp.aprs);
   populateAprsPresets(cp.aprsPresets);
   populateAprsAllowedFreqs(cp.aprsAllowedFreqs);
+  populateFoxForm(cp.fox);
+  populateWelcomeForm(cp.welcome);
   btnExportK5os.disabled = false;
   btnExportCsv.disabled = false;
   btnExportJson.disabled = false;
@@ -994,6 +1027,8 @@ btnExportK5os.addEventListener("click", () => {
   loadedCodeplug.aprs = readAprsForm();
   loadedCodeplug.aprsPresets = readAprsPresets();
   loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
+  loadedCodeplug.fox = readFoxForm();
+  loadedCodeplug.welcome = readWelcomeForm();
   const encoded = encodeCodeplug(loadedCodeplug);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   downloadBlob(encoded, `k5os-codeplug-v1-${stamp}.k5os.bin`);
@@ -1007,6 +1042,8 @@ btnWriteK5os.addEventListener("click", async () => {
   loadedCodeplug.aprs = readAprsForm();
   loadedCodeplug.aprsPresets = readAprsPresets();
   loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
+  loadedCodeplug.fox = readFoxForm();
+  loadedCodeplug.welcome = readWelcomeForm();
   const diff = diffCodeplugs(radioBaseline, loadedCodeplug);
   if (!window.confirm(`Write K5OS Codeplug v1 (0x0000–0x1DFF)?\n\n${diff.summary}`)) {
     log("Codeplug write cancelled.");
@@ -1047,6 +1084,8 @@ btnExportJson.addEventListener("click", () => {
   loadedCodeplug.aprs = readAprsForm();
   loadedCodeplug.aprsPresets = readAprsPresets();
   loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
+  loadedCodeplug.fox = readFoxForm();
+  loadedCodeplug.welcome = readWelcomeForm();
   const blob = new Blob([JSON.stringify(loadedCodeplug, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");

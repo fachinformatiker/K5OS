@@ -24,6 +24,10 @@ export const APRS_PRESET_COUNT = 3;
 export const APRS_PRESET_SIZE = 32;
 export const APRS_FREQS_OFFSET = 0x1840;
 export const APRS_FREQ_COUNT = 8;
+export const FOX_OFFSET = 0x1860;
+export const FOX_SIZE = 32;
+export const WELCOME_OFFSET = 0x18c0;
+export const WELCOME_SIZE = 16;
 
 export const MAGIC = "K5OS";
 export const SCHEMA_VERSION = 1;
@@ -92,6 +96,13 @@ export interface K5AprsConfig {
   comment: string;
 }
 
+export interface K5FoxConfig {
+  repeatSec: number;
+  enabled: boolean;
+  wpm: number;
+  text: string;
+}
+
 export interface K5Codeplug {
   version: number;
   settings: K5Settings;
@@ -101,6 +112,8 @@ export interface K5Codeplug {
   aprs?: K5AprsConfig;
   aprsPresets?: string[];
   aprsAllowedFreqs?: number[]; // Up to 8 allowed APRS freqs in 10 Hz units
+  fox?: K5FoxConfig;
+  welcome?: [string, string];
 }
 
 const CRC32_TABLE = new Uint32Array(256);
@@ -247,6 +260,21 @@ export function encodeCodeplug(cp: K5Codeplug): Uint8Array {
     }
   }
 
+  // Fox Mode CW Beacon Config (0x1860..0x187F, 32 B)
+  if (cp.fox) {
+    const f = FOX_OFFSET;
+    dv.setUint16(f, Math.max(0, Math.min(65535, cp.fox.repeatSec || 30)), true);
+    buf[f + 2] = cp.fox.enabled ? 1 : 0;
+    buf[f + 3] = Math.max(0, Math.min(40, cp.fox.wpm || 15));
+    writeAscii(buf, f + 4, 27, cp.fox.text.toUpperCase());
+  }
+
+  // Welcome Banner (0x18C0..0x18DF, 2 x 16 B ASCII)
+  if (cp.welcome) {
+    writeAscii(buf, WELCOME_OFFSET, WELCOME_SIZE, cp.welcome[0] || "");
+    writeAscii(buf, WELCOME_OFFSET + WELCOME_SIZE, WELCOME_SIZE, cp.welcome[1] || "");
+  }
+
   // Header (0x0000..0x001F)
   writeAscii(buf, HEADER_OFFSET, 4, MAGIC);
   dv.setUint16(4, SCHEMA_VERSION, true);
@@ -381,5 +409,21 @@ export function decodeCodeplug(raw: Uint8Array): K5Codeplug {
     if (f > 0) aprsAllowedFreqs.push(f);
   }
 
-  return { version, settings, zones, scanLists, channels, aprs, aprsPresets, aprsAllowedFreqs };
+  const foxText = readAscii(raw, FOX_OFFSET + 4, 27);
+  const foxRepeat = dv.getUint16(FOX_OFFSET, true);
+  const fox: K5FoxConfig | undefined =
+    foxText.length > 0 || foxRepeat > 0
+      ? {
+          repeatSec: foxRepeat || 30,
+          enabled: (raw[FOX_OFFSET + 2] & 1) !== 0,
+          wpm: raw[FOX_OFFSET + 3] || 15,
+          text: foxText || "MOE",
+        }
+      : undefined;
+
+  const w0 = readAscii(raw, WELCOME_OFFSET, WELCOME_SIZE);
+  const w1 = readAscii(raw, WELCOME_OFFSET + WELCOME_SIZE, WELCOME_SIZE);
+  const welcome: [string, string] | undefined = w0 || w1 ? [w0, w1] : undefined;
+
+  return { version, settings, zones, scanLists, channels, aprs, aprsPresets, aprsAllowedFreqs, fox, welcome };
 }

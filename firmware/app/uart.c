@@ -504,9 +504,6 @@ bool UART_IsCommandAvailable(void)
             return false;
 
         while (gUART_WriteIndex != DmaLength && UART_DMA_Buffer[gUART_WriteIndex] != 0xABU) {
-            if (gK5OS_AprsEnabled) {
-                K5OS_KISS_PollByte(UART_DMA_Buffer[gUART_WriteIndex]);
-            }
             gUART_WriteIndex = DMA_INDEX(gUART_WriteIndex, 1);
         }
 

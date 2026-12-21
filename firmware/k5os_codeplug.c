@@ -140,6 +140,78 @@ bool K5OS_Codeplug_IsAprsFreqAllowed(uint32_t freq_10hz)
            freq_10hz == 14466000u || freq_10hz == 43250000u || freq_10hz == 43380000u;
 }
 
+bool K5OS_Codeplug_ReadFoxConfig(K5OS_Fox_Config_t *out)
+{
+    if (!out) {
+        return false;
+    }
+    EEPROM_ReadBuffer(K5OS_FOX_OFFSET, out, sizeof(*out));
+    out->text[sizeof(out->text) - 1u] = '\0';
+    return out->text[0] != '\0';
+}
+
+static void k5os_reseal_crc(void)
+{
+    K5OS_Header_t hdr;
+    EEPROM_ReadBuffer(K5OS_HEADER_OFFSET, &hdr, sizeof(hdr));
+    hdr.crc32 = K5OS_Codeplug_ComputeCrc32();
+    EEPROM_WriteBuffer(K5OS_HEADER_OFFSET + 24u, ((const uint8_t *)&hdr) + 24u);
+}
+
+static bool k5os_write_block(uint16_t addr, const void *data, uint16_t len)
+{
+    if (!data || !gK5OS_CodeplugValid || (uint32_t)addr + len > K5OS_CAL_START) {
+        return false;
+    }
+    const uint8_t *src = (const uint8_t *)data;
+    gK5OS_AllowCodeplugWrite = true;
+    for (uint16_t off = 0; off < len; off += 8u) {
+        EEPROM_WriteBuffer((uint16_t)(addr + off), src + off);
+    }
+    k5os_reseal_crc();
+    gK5OS_AllowCodeplugWrite = false;
+    return true;
+}
+
+bool K5OS_Codeplug_WriteAprsConfig(const K5OS_APRS_Config_t *in)
+{
+    return k5os_write_block(K5OS_APRS_OFFSET, in, sizeof(*in));
+}
+
+bool K5OS_Codeplug_WriteFoxConfig(const K5OS_Fox_Config_t *in)
+{
+    return k5os_write_block(K5OS_FOX_OFFSET, in, sizeof(*in));
+}
+
+bool K5OS_Codeplug_ReadVfoState(uint8_t vfo, K5OS_VfoState_t *out)
+{
+    if (!out || vfo >= 2u) {
+        return false;
+    }
+    EEPROM_ReadBuffer((uint16_t)(K5OS_VFO_STATE_OFFSET + vfo * K5OS_VFO_STATE_SIZE), out, sizeof(*out));
+    return (out->flags & 0x01u) != 0u;
+}
+
+bool K5OS_Codeplug_WriteVfoState(uint8_t vfo, const K5OS_VfoState_t *in)
+{
+    if (vfo >= 2u) {
+        return false;
+    }
+    return k5os_write_block((uint16_t)(K5OS_VFO_STATE_OFFSET + vfo * K5OS_VFO_STATE_SIZE), in, sizeof(*in));
+}
+
+bool K5OS_Codeplug_ReadWelcome(char line0[16], char line1[16])
+{
+    if (!line0 || !line1) {
+        return false;
+    }
+    EEPROM_ReadBuffer(K5OS_WELCOME_OFFSET, line0, K5OS_WELCOME_SIZE);
+    EEPROM_ReadBuffer(K5OS_WELCOME_OFFSET + K5OS_WELCOME_SIZE, line1, K5OS_WELCOME_SIZE);
+    line0[15] = '\0';
+    line1[15] = '\0';
+    return line0[0] != '\0' || line1[0] != '\0';
+}
+
 bool K5OS_Codeplug_BitmapHas(const uint8_t bitmap[20], uint8_t ch_idx)
 {
     if (ch_idx >= K5OS_CHANNEL_COUNT) {

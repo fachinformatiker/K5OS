@@ -240,7 +240,6 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
         case MENU_S_ADD2:
         case MENU_S_ADD3:
         case MENU_STE:
-        case MENU_D_ST:
 #ifdef ENABLE_DTMF_CALLING
         case MENU_D_DCD:
 #endif
@@ -324,6 +323,7 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             break;
 
         case MENU_S_LIST:
+        case MENU_D_ST:
             //*pMin = 0;
             *pMax = 5;
             break;
@@ -726,7 +726,7 @@ void MENU_AcceptSetting(void)
             break;
 
         case MENU_S_LIST:
-            gEeprom.SCAN_LIST_DEFAULT = gSubMenuSelection;
+            K5OS_Fox_SetRepIdx((uint8_t)gSubMenuSelection);
             break;
 
         #ifdef ENABLE_ALARM
@@ -736,7 +736,7 @@ void MENU_AcceptSetting(void)
         #endif
 
         case MENU_D_ST:
-            gEeprom.DTMF_SIDE_TONE = gSubMenuSelection;
+            K5OS_Fox_SetWpmIdx((uint8_t)gSubMenuSelection);
             break;
 
 #ifdef ENABLE_DTMF_CALLING
@@ -1217,7 +1217,7 @@ void MENU_ShowCurrentSetting(void)
             break;
 
         case MENU_S_LIST:
-            gSubMenuSelection = gEeprom.SCAN_LIST_DEFAULT;
+            gSubMenuSelection = K5OS_Fox_GetRepIdx();
             break;
 
         case MENU_SLIST1:
@@ -1233,7 +1233,7 @@ void MENU_ShowCurrentSetting(void)
         #endif
 
         case MENU_D_ST:
-            gSubMenuSelection = gEeprom.DTMF_SIDE_TONE;
+            gSubMenuSelection = K5OS_Fox_GetWpmIdx();
             break;
 
 #ifdef ENABLE_DTMF_CALLING

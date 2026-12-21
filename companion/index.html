@@ -198,7 +198,7 @@
           </label>
           <label class="field field-wide">
             <span>Comment (Default)</span>
-            <input id="aprs-comment" type="text" maxlength="34" value="K5OS v1.1" />
+            <input id="aprs-comment" type="text" maxlength="34" value="K5OS v1.2" />
           </label>
           <label class="field field-wide">
             <span>Preset 1 (On-radio selectable)</span>
@@ -230,6 +230,32 @@
           </label>
         </div>
         <div id="aprs-map"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Foxhunt CW Beacon (<code>F + 0</code> · <code>0x1860–0x187F</code>)</h2>
+        <div class="grid-form">
+          <label class="field field-wide">
+            <span>CW Text (A–Z, 0–9, /, -, space)</span>
+            <input id="fox-text" type="text" maxlength="27" value="MOE" placeholder="MOE DL1ABC" />
+          </label>
+          <label class="field">
+            <span>Repeat Every (s)</span>
+            <input id="fox-repeat" type="number" min="5" max="3600" value="30" />
+          </label>
+          <label class="field">
+            <span>CW Speed (WPM)</span>
+            <input id="fox-wpm" type="number" min="5" max="40" value="15" />
+          </label>
+          <label class="field">
+            <span>Boot Line 1 (max 15)</span>
+            <input id="welcome-0" type="text" maxlength="15" placeholder="K5OS" />
+          </label>
+          <label class="field">
+            <span>Boot Line 2 (max 15)</span>
+            <input id="welcome-1" type="text" maxlength="15" placeholder="UV-K5 V1" />
+          </label>
+        </div>
       </section>
 
       <section class="panel">

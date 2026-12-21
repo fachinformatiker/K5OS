@@ -1543,6 +1543,7 @@ void APP_TimeSlice500ms(void)
             gCurrentFunction == FUNCTION_RECEIVE ||
             gCurrentFunction == FUNCTION_TRANSMIT;
         K5OS_APRS_AutoBeaconTick1s(busy);
+        K5OS_Fox_Tick1s(busy);
     }
 
     // Skipped authentic device check

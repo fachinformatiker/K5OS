@@ -58,7 +58,7 @@ center_line_t center_line = CENTER_LINE_NONE;
 
     static bool isMainOnly()
     {
-        return (gEeprom.DUAL_WATCH == DUAL_WATCH_OFF) && (gEeprom.CROSS_BAND_RX_TX == CROSS_BAND_OFF);
+        return false; /* K5OS always keeps compact VFO on rows 0..2 + APRS dashboard on 4..6 */
     }
 #endif
 
@@ -1518,10 +1518,13 @@ void UI_DisplayMain(void)
         preset[17] = '\0';
         UI_PrintStringSmallNormal(preset, 4, 127, 5);
 
+        const uint16_t fox_cd = K5OS_Fox_GetCountdown();
         char zshort[6];
         strncpy(zshort, K5OS_Zones_GetActiveName(), 5);
         zshort[5] = '\0';
-        if (cd > 0u) {
+        if (fox_cd > 0u) {
+            sprintf(linebuf, "Z:%s FOX:%us", zshort, (unsigned int)fox_cd);
+        } else if (cd > 0u) {
             sprintf(linebuf, "Z:%s NEXT:%us", zshort, (unsigned int)cd);
         } else {
             sprintf(linebuf, "Z:%s AUTO:OFF", zshort);

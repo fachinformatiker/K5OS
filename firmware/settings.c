@@ -45,6 +45,11 @@ EEPROM_Config_t gEeprom = { 0 };
 
 void SETTINGS_InitEEPROM(void)
 {
+    gK5OS_CodeplugValid = K5OS_Codeplug_HasValidHeader();
+    if (gK5OS_CodeplugValid) {
+        goto k5os_load;
+    }
+
     uint8_t Data[16] = {0};
     // 0E70..0E77
     EEPROM_ReadBuffer(0x0E70, Data, 8);
@@ -396,7 +401,7 @@ void SETTINGS_InitEEPROM(void)
         gEeprom.KEY_LOCK_PTT = gSetting_set_lck;
     #endif
 
-    gK5OS_CodeplugValid = K5OS_Codeplug_HasValidHeader();
+k5os_load:
     if (gK5OS_CodeplugValid) {
         K5OS_Settings_t k5;
         if (K5OS_Codeplug_ReadSettings(&k5)) {
@@ -447,6 +452,29 @@ void SETTINGS_InitEEPROM(void)
         gEeprom.TX_VFO                    = 0;
         gEeprom.FreqChannel[0]            = FREQ_CHANNEL_FIRST + BAND3_137MHz;
         gEeprom.FreqChannel[1]            = FREQ_CHANNEL_FIRST + BAND6_400MHz;
+        gEeprom.BACKLIGHT_MAX             = 8;
+        gEeprom.BACKLIGHT_MIN             = 0;
+        gEeprom.BACKLIGHT_TIME            = 10;
+        gEeprom.BATTERY_SAVE              = 4;
+        gEeprom.SQUELCH_LEVEL             = 2;
+        gEeprom.TX_TIMEOUT_TIMER          = 60;
+        gEeprom.MIC_SENSITIVITY           = 3;
+        gEeprom.DUAL_WATCH                = DUAL_WATCH_OFF;
+        gEeprom.CHANNEL_DISPLAY_MODE      = MDF_NAME_FREQ;
+        gEeprom.POWER_ON_DISPLAY_MODE     = POWER_ON_DISPLAY_MODE_MESSAGE;
+        gSetting_battery_text             = 2;
+        for (uint8_t v = 0; v < 2u; v++) {
+            K5OS_VfoState_t vs;
+            if (K5OS_Codeplug_ReadVfoState(v, &vs) && vs.band <= BAND7_470MHz) {
+                gEeprom.FreqChannel[v] = (uint8_t)(FREQ_CHANNEL_FIRST + vs.band);
+                if (vs.is_mr && vs.mr_ch < K5OS_CHANNEL_COUNT) {
+                    gEeprom.MrChannel[v] = vs.mr_ch;
+                    gEeprom.ScreenChannel[v] = vs.mr_ch;
+                } else {
+                    gEeprom.ScreenChannel[v] = gEeprom.FreqChannel[v];
+                }
+            }
+        }
         gEeprom.KEY_1_SHORT_PRESS_ACTION  = ACTION_OPT_MONITOR;
         gEeprom.KEY_1_LONG_PRESS_ACTION   = ACTION_OPT_1750;       /* APRS Beacon TX */
         gEeprom.KEY_2_SHORT_PRESS_ACTION  = ACTION_OPT_VOX;        /* Cycle APRS Preset */
@@ -656,6 +684,10 @@ void SETTINGS_SaveFM(void)
 
 void SETTINGS_SaveVfoIndices(void)
 {
+    if (gK5OS_CodeplugValid) {
+        return; /* Keep VFO fast in RAM; avoid 7.6 KB I2C CRC-32 reseal on every keypress */
+    }
+
     uint8_t State[8];
 
     #ifndef ENABLE_NOAA
@@ -934,6 +966,10 @@ void SETTINGS_SaveChannel(uint8_t Channel, uint8_t VFO, const VFO_Info_t *pVFO, 
     if (IS_NOAA_CHANNEL(Channel))
         return;
 #endif
+
+    if (gK5OS_CodeplugValid) {
+        return; /* Keep VFO fast in RAM; avoid 7.6 KB I2C CRC-32 reseal on every tune */
+    }
 
     uint16_t OffsetVFO = Channel * 16;
 

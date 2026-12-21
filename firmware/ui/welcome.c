@@ -20,6 +20,7 @@
 #include "driver/st7565.h"
 #include "external/printf/printf.h"
 #include "helper/battery.h"
+#include "k5os_codeplug.h"
 #include "settings.h"
 #include "misc.h"
 #include "ui/helper.h"
@@ -74,8 +75,12 @@ void UI_DisplayWelcome(void)
         memset(WelcomeString0, 0, sizeof(WelcomeString0));
         memset(WelcomeString1, 0, sizeof(WelcomeString1));
 
-        EEPROM_ReadBuffer(0x0EB0, WelcomeString0, 16);
-        EEPROM_ReadBuffer(0x0EC0, WelcomeString1, 16);
+        if (gK5OS_CodeplugValid) {
+            K5OS_Codeplug_ReadWelcome(WelcomeString0, WelcomeString1);
+        } else {
+            EEPROM_ReadBuffer(0x0EB0, WelcomeString0, 16);
+            EEPROM_ReadBuffer(0x0EC0, WelcomeString1, 16);
+        }
 
         sprintf(WelcomeString2, "%u.%02uV %u%%",
                 gBatteryVoltageAverage / 100,

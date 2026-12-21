@@ -14,7 +14,7 @@ ENABLE_ALARM                    ?= 0
 ENABLE_TX1750                   ?= 0
 ENABLE_PWRON_PASSWORD           ?= 0
 ENABLE_DTMF_CALLING             ?= 0
-ENABLE_FLASHLIGHT               ?= 1
+ENABLE_FLASHLIGHT               ?= 0
 
 # ---- CUSTOM MODS ----
 ENABLE_SPECTRUM                 ?= 1
@@ -22,7 +22,7 @@ ENABLE_BIG_FREQ                 ?= 1
 ENABLE_SMALL_BOLD               ?= 0
 ENABLE_CUSTOM_MENU_LAYOUT       ?= 1
 ENABLE_KEEP_MEM_NAME            ?= 1
-ENABLE_WIDE_RX                  ?= 1
+ENABLE_WIDE_RX                  ?= 0
 ENABLE_TX_WHEN_AM               ?= 0
 ENABLE_F_CAL_MENU               ?= 0
 ENABLE_CTCSS_TAIL_PHASE_SHIFT   ?= 0
@@ -31,9 +31,9 @@ ENABLE_SHOW_CHARGE_LEVEL        ?= 0
 ENABLE_REVERSE_BAT_SYMBOL       ?= 0
 ENABLE_NO_CODE_SCAN_TIMEOUT     ?= 0
 ENABLE_AM_FIX                   ?= 0
-ENABLE_SQUELCH_MORE_SENSITIVE   ?= 1
+ENABLE_SQUELCH_MORE_SENSITIVE   ?= 0
 ENABLE_FASTER_CHANNEL_SCAN      ?= 1
-ENABLE_RSSI_BAR                 ?= 1
+ENABLE_RSSI_BAR                 ?= 0
 ENABLE_AUDIO_BAR                ?= 0
 ENABLE_COPY_CHAN_TO_VFO         ?= 0
 ENABLE_REDUCE_LOW_MID_TX_POWER  ?= 0
@@ -185,7 +185,6 @@ OBJS += helper/boot.o
 OBJS += k5os_aprs.o
 OBJS += k5os_aprs_tx.o
 OBJS += k5os_codeplug.o
-OBJS += k5os_kiss.o
 OBJS += k5os_zones.o
 OBJS += misc.o
 OBJS += radio.o
@@ -253,7 +252,7 @@ ifeq ($(ENABLE_FEAT_F4HWN),1)
 	EDITION_STRING ?= Custom
 
 	AUTHOR_STRING ?= K5OS
-	VERSION_STRING ?= v1.1
+	VERSION_STRING ?= v1.2
 
 	SQL_TONE ?= 550 # For SA818, use 600 and python3 sa818.py --port /dev/ttyS2 radio --frequency 434.975 --ctcss 71.9 --tail Open
 else

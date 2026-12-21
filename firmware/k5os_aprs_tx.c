@@ -10,7 +10,6 @@
 #include "driver/system.h"
 #include "driver/systick.h"
 #include "k5os_codeplug.h"
-#include "k5os_kiss.h"
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
@@ -172,6 +171,12 @@ void K5OS_APRS_SetBeaconMenuIdx(uint8_t idx)
     const uint16_t sec = kBeaconMenuOpts[idx];
     gK5OS_AutoBeaconActive = (sec > 0u);
     s_beacon_countdown = sec;
+    if (gK5OS_CodeplugValid) {
+        K5OS_APRS_Config_t cfg;
+        (void)K5OS_Codeplug_ReadAprsConfig(&cfg);
+        cfg.beacon_sec = sec;
+        (void)K5OS_Codeplug_WriteAprsConfig(&cfg);
+    }
     gUpdateStatus = true;
     gUpdateDisplay = true;
 }
@@ -306,43 +311,165 @@ void K5OS_APRS_AutoBeaconTick1s(bool channel_busy)
     K5OS_APRS_TriggerBeacon();
 }
 
-bool K5OS_KISS_PollByte(uint8_t byte)
+/* --- Compact CW Foxhunt Mode (F + 0) --- */
+/* Sentinel-1 Morse encoding: scan from MSB '1' down; remaining bits 0=dot, 1=dash */
+static const uint8_t kMorseAZ[26] = {
+    0x05, 0x18, 0x1A, 0x0C, 0x02, 0x12, 0x0E, 0x10, 0x04, 0x17, /* A-J */
+    0x0D, 0x14, 0x07, 0x06, 0x0F, 0x16, 0x1D, 0x0A, 0x08, 0x03, /* K-T */
+    0x09, 0x11, 0x0B, 0x19, 0x1B, 0x1C                          /* U-Z */
+};
+static const uint8_t kMorse09[10] = {
+    0x3F, 0x2F, 0x27, 0x23, 0x21, 0x20, 0x30, 0x38, 0x3C, 0x3E  /* 0-9 */
+};
+
+static bool     s_fox_active = false;
+static uint16_t s_fox_countdown = 0;
+static uint8_t  s_fox_rep_idx = 0xFFu;
+static uint8_t  s_fox_wpm_idx = 0xFFu;
+static const uint16_t kFoxRepOpts[6] = { 10u, 15u, 30u, 60u, 120u, 300u };
+static const uint8_t  kFoxWpmOpts[6] = { 10u, 12u, 15u, 18u, 20u, 25u };
+
+uint16_t K5OS_Fox_GetRepSec(uint8_t idx) { return idx < 6u ? kFoxRepOpts[idx] : 30u; }
+uint8_t  K5OS_Fox_GetWpmVal(uint8_t idx) { return idx < 6u ? kFoxWpmOpts[idx] : 15u; }
+
+uint8_t K5OS_Fox_GetRepIdx(void)
 {
-    static uint8_t         s_rx_buf[K5OS_APRS_MAX_FRAME_BYTES];
-    static K5OS_KISS_Rx_t  s_kiss;
-    static bool            s_inited = false;
+    if (s_fox_rep_idx < 6u) return s_fox_rep_idx;
+    K5OS_Fox_Config_t cfg;
+    const uint16_t sec = (gK5OS_CodeplugValid && K5OS_Codeplug_ReadFoxConfig(&cfg) && cfg.repeat_sec > 0u) ? cfg.repeat_sec : 30u;
+    for (uint8_t i = 0; i < 6u; i++) if (kFoxRepOpts[i] == sec) return i;
+    return 2u;
+}
 
-    if (!s_inited) {
-        K5OS_KISS_RxInit(&s_kiss, s_rx_buf, sizeof(s_rx_buf));
-        s_inited = true;
+void K5OS_Fox_SetRepIdx(uint8_t idx)
+{
+    s_fox_rep_idx = idx < 6u ? idx : 2u;
+    if (s_fox_active) s_fox_countdown = kFoxRepOpts[s_fox_rep_idx];
+    if (gK5OS_CodeplugValid) {
+        K5OS_Fox_Config_t cfg;
+        (void)K5OS_Codeplug_ReadFoxConfig(&cfg);
+        cfg.repeat_sec = kFoxRepOpts[s_fox_rep_idx];
+        (void)K5OS_Codeplug_WriteFoxConfig(&cfg);
     }
+}
 
-    if (!K5OS_KISS_RxFeedByte(&s_kiss, byte)) {
-        return false;
-    }
-    if (s_kiss.len < 15u || (s_kiss.buf[0] & 0x0Fu) != K5OS_KISS_DATA) {
-        return false;
-    }
+uint8_t K5OS_Fox_GetWpmIdx(void)
+{
+    if (s_fox_wpm_idx < 6u) return s_fox_wpm_idx;
+    K5OS_Fox_Config_t cfg;
+    const uint8_t wpm = (gK5OS_CodeplugValid && K5OS_Codeplug_ReadFoxConfig(&cfg) && cfg.wpm > 0u) ? cfg.wpm : 15u;
+    for (uint8_t i = 0; i < 6u; i++) if (kFoxWpmOpts[i] == wpm) return i;
+    return 2u;
+}
 
-    /* Payload starts after KISS command byte; append AX.25 FCS */
-    uint8_t frame[K5OS_APRS_MAX_FRAME_BYTES];
-    const uint16_t plen = (uint16_t)(s_kiss.len - 1u);
-    if ((uint16_t)(plen + 2u) > sizeof(frame)) {
-        return false;
+void K5OS_Fox_SetWpmIdx(uint8_t idx)
+{
+    s_fox_wpm_idx = idx < 6u ? idx : 2u;
+    if (gK5OS_CodeplugValid) {
+        K5OS_Fox_Config_t cfg;
+        (void)K5OS_Codeplug_ReadFoxConfig(&cfg);
+        cfg.wpm = kFoxWpmOpts[s_fox_wpm_idx];
+        (void)K5OS_Codeplug_WriteFoxConfig(&cfg);
     }
-    memcpy(frame, s_kiss.buf + 1u, plen);
-    const uint16_t fcs = K5OS_AX25_Crc16(frame, plen);
-    frame[plen] = (uint8_t)(fcs & 0xFFu);
-    frame[plen + 1u] = (uint8_t)((fcs >> 8) & 0xFFu);
+}
 
-    uint8_t bits[K5OS_APRS_MAX_BITSTREAM];
-    const uint16_t bit_count = K5OS_APRS_EncodeNRZI(frame, (uint16_t)(plen + 2u), 24u, 4u, bits, sizeof(bits));
-    if (bit_count == 0u) {
-        return false;
-    }
+static uint8_t morse_code(char c)
+{
+    if (c >= 'a' && c <= 'z') c = (char)(c - 32);
+    if (c >= 'A' && c <= 'Z') return kMorseAZ[c - 'A'];
+    if (c >= '0' && c <= '9') return kMorse09[c - '0'];
+    if (c == '/') return 0x32u; /* -..-. */
+    if (c == '-') return 0x61u; /* -....- */
+    return 0u;
+}
 
+static void fox_tx_cw(const char *text, uint8_t wpm)
+{
+    const uint16_t dot_ms = (uint16_t)(1200u / (wpm >= 5u && wpm <= 40u ? wpm : 15u));
+    aprs_show_banner("TX FOX CW", text);
     aprs_tx_begin();
-    K5OS_APRS_TransmitBitstream(bits, bit_count);
+    BK4819_TransmitTone(false, 800u);
+    BK4819_WriteRegister(BK4819_REG_70,
+        BK4819_REG_70_MASK_ENABLE_TONE1 | (64u << BK4819_REG_70_SHIFT_TONE1_TUNING_GAIN));
+
+    for (uint8_t i = 0; text[i] != '\0'; i++) {
+        if (text[i] == ' ') {
+            SYSTEM_DelayMs(dot_ms * 4u);
+            continue;
+        }
+        const uint8_t code = morse_code(text[i]);
+        if (code == 0u) continue;
+        int8_t bit = 7;
+        while (bit > 0 && ((code >> bit) & 1u) == 0u) bit--;
+        for (bit--; bit >= 0; bit--) {
+            BK4819_ExitTxMute();
+            SYSTEM_DelayMs(((code >> bit) & 1u) ? (dot_ms * 3u) : dot_ms);
+            BK4819_EnterTxMute();
+            SYSTEM_DelayMs(dot_ms);
+        }
+        SYSTEM_DelayMs(dot_ms * 2u);
+    }
+
+    BK4819_WriteRegister(BK4819_REG_70, 0);
     aprs_tx_end();
-    return true;
+    gUpdateStatus = true;
+    gUpdateDisplay = true;
+}
+
+static uint16_t fox_load_cfg(K5OS_Fox_Config_t *cfg)
+{
+    if (!gK5OS_CodeplugValid || !K5OS_Codeplug_ReadFoxConfig(cfg)) {
+        cfg->repeat_sec = 30u;
+        cfg->wpm = 15u;
+        strcpy(cfg->text, "MOE");
+    }
+    if (s_fox_rep_idx < 6u) cfg->repeat_sec = kFoxRepOpts[s_fox_rep_idx];
+    if (s_fox_wpm_idx < 6u) cfg->wpm = kFoxWpmOpts[s_fox_wpm_idx];
+    return cfg->repeat_sec > 0u ? cfg->repeat_sec : 30u;
+}
+
+uint16_t K5OS_Fox_GetCountdown(void)
+{
+    return s_fox_active ? s_fox_countdown : 0u;
+}
+
+void K5OS_Fox_Stop(void)
+{
+    if (!s_fox_active) return;
+    s_fox_active = false;
+    s_fox_countdown = 0u;
+    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+    aprs_show_banner_hold("FOX MODE", "STOPPED");
+}
+
+void K5OS_Fox_Toggle(void)
+{
+    s_fox_active = !s_fox_active;
+    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+    if (s_fox_active) {
+        K5OS_Fox_Config_t cfg;
+        (void)fox_load_cfg(&cfg);
+        s_fox_countdown = 2u; /* brief delay before first CW burst */
+        aprs_show_banner_hold("FOX MODE ON", cfg.text);
+    } else {
+        s_fox_countdown = 0u;
+        aprs_show_banner_hold("FOX MODE", "OFF");
+    }
+}
+
+void K5OS_Fox_Tick1s(bool channel_busy)
+{
+    if (!s_fox_active) return;
+    if (s_fox_countdown > 1u) {
+        s_fox_countdown--;
+        gUpdateDisplay = true;
+        return;
+    }
+    if (channel_busy) {
+        s_fox_countdown = 1u;
+        return;
+    }
+    K5OS_Fox_Config_t cfg;
+    s_fox_countdown = fox_load_cfg(&cfg);
+    fox_tx_cw(cfg.text, cfg.wpm);
 }

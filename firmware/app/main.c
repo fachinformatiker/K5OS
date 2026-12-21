@@ -40,6 +40,7 @@
 #include "driver/bk4819.h"
 #include "dtmf.h"
 #include "frequencies.h"
+#include "k5os_aprs_tx.h"
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
@@ -112,6 +113,10 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
         case KEY_0:
             #ifdef ENABLE_FMRADIO
                 ACTION_FM();
+            #else
+                gWasFKeyPressed = false;
+                gUpdateStatus   = true;
+                K5OS_Fox_Toggle();
             #endif
             break;
 
@@ -166,10 +171,12 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             }
 #endif
             gTxVfo->Band += 1;
+            K5OS_Fox_Stop();
 
             if (gTxVfo->Band == BAND5_350MHz && !gSetting_350EN) {
                 // skip if not enabled
                 gTxVfo->Band += 1;
+            K5OS_Fox_Stop();
             } else if (gTxVfo->Band >= BAND_N_ELEM){
                 // go arround if overflowed
                 gTxVfo->Band = BAND1_50MHz;
@@ -208,16 +215,10 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_4:
-            gWasFKeyPressed          = false;
-
-            gBackup_CROSS_BAND_RX_TX  = gEeprom.CROSS_BAND_RX_TX;
-            gEeprom.CROSS_BAND_RX_TX = CROSS_BAND_OFF;
-            gUpdateStatus            = true;        
+            gWasFKeyPressed = false;
+            gUpdateStatus   = true;
             if (beep)
-                gBeepToPlay = BEEP_1KHZ_60MS_OPTIONAL;
-
-            SCANNER_Start(false);
-            gRequestDisplayScreen = DISPLAY_SCANNER;
+                gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
             break;
 
         case KEY_5:
@@ -516,6 +517,7 @@ static void MAIN_Key_DIGITS(KEY_Code_t Key, bool bKeyPressed, bool bKeyHeld)
             const FREQUENCY_Band_t band = FREQUENCY_GetBand(Frequency);
 
             if (gTxVfo->Band != band) {
+                K5OS_Fox_Stop();
                 gTxVfo->Band               = band;
                 gEeprom.ScreenChannel[Vfo] = band + FREQ_CHANNEL_FIRST;
                 gEeprom.FreqChannel[Vfo]   = band + FREQ_CHANNEL_FIRST;

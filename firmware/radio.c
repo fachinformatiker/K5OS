@@ -280,6 +280,29 @@ void RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure
                 pVfo->TX_LOCK                 = false;
             }
         }
+        else if (gK5OS_CodeplugValid && IS_FREQ_CHANNEL(channel))
+        {
+            K5OS_VfoState_t vs;
+            if (pVfo->freq_config_RX.Frequency < frequencyBandTable[band].lower ||
+                pVfo->freq_config_RX.Frequency > frequencyBandTable[band].upper) {
+                uint32_t init_freq = frequencyBandTable[band].lower;
+                uint8_t init_pwr = OUTPUT_POWER_HIGH;
+                if (K5OS_Codeplug_ReadVfoState((uint8_t)VFO, &vs) && vs.band == band) {
+                    if (vs.rx_freq_10hz >= frequencyBandTable[band].lower &&
+                        vs.rx_freq_10hz <= frequencyBandTable[band].upper) {
+                        init_freq = vs.rx_freq_10hz;
+                    }
+                    if (vs.tx_power > 0 && vs.tx_power <= 7) {
+                        init_pwr = vs.tx_power;
+                    }
+                }
+                RADIO_InitInfo(pVfo, channel, init_freq);
+                pVfo->OUTPUT_POWER = init_pwr;
+            }
+            pVfo->pRX = &pVfo->freq_config_RX;
+            pVfo->pTX = &pVfo->freq_config_TX;
+            pVfo->TX_LOCK = false;
+        }
         else
         {
         uint8_t tmp;

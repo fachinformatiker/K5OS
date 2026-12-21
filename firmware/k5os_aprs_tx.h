@@ -45,11 +45,15 @@ uint8_t  K5OS_APRS_GetBeaconMenuIdx(void);
 void     K5OS_APRS_SetBeaconMenuIdx(uint8_t idx);
 uint16_t K5OS_APRS_GetBeaconMenuSec(uint8_t idx);
 
-/**
- * Feed one incoming UART byte to the KISS TNC decoder.
- * When a complete KISS data frame arrives, appends AX.25 FCS,
- * NRZI-encodes, keys TX/PA, and transmits it as Bell 202 AFSK1200.
- */
-bool K5OS_KISS_PollByte(uint8_t byte);
+void K5OS_Fox_Toggle(void);
+void K5OS_Fox_Stop(void);
+uint16_t K5OS_Fox_GetCountdown(void);
+void K5OS_Fox_Tick1s(bool channel_busy);
+uint8_t  K5OS_Fox_GetRepIdx(void);
+void     K5OS_Fox_SetRepIdx(uint8_t idx);
+uint16_t K5OS_Fox_GetRepSec(uint8_t idx);
+uint8_t  K5OS_Fox_GetWpmIdx(void);
+void     K5OS_Fox_SetWpmIdx(uint8_t idx);
+uint8_t  K5OS_Fox_GetWpmVal(uint8_t idx);
 
 #endif /* K5OS_APRS_TX_H */

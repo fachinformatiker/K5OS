@@ -16,7 +16,10 @@ All multi-byte integers are **little-endian**.
 | **APRS Config** | `0x17A0` | `0x17DF` | 64 B | Callsign, SSID, path, beacon coords, comment |
 | **APRS Presets** | `0x17E0` | `0x183F` | 96 B | 3 × 32 B short comment/status presets |
 | **Allowed APRS Freqs** | `0x1840` | `0x185F` | 32 B | 8 × `u32` LE TX frequencies in 10 Hz units (`0` = unused) |
-| **Reserved** | `0x1860` | `0x1DFF` | 1,440 B | Future expansion (VFO state, scope presets) |
+| **Foxhunt CW Config** | `0x1860` | `0x187F` | 32 B | `repeat_sec` (`u16`), `flags` (`u8`), `wpm` (`u8`), `text[28]` |
+| **VFO State (A & B)** | `0x1880` | `0x189F` | 32 B | 2 × 16 B saved VFO A/B freq, band, mod, BW, power, MR/VFO |
+| **Welcome Banner** | `0x18C0` | `0x18DF` | 32 B | 2 × 16 B custom boot message lines |
+| **Reserved** | `0x18E0` | `0x1DFF` | 1,312 B | Future expansion |
 | **Calibration Sectors** | `0x1E00` | `0x1FFF` | 512 B | **Factory read-only** — never overwritten by K5OS |
 
 ## Struct Layouts
