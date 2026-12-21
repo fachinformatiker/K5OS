@@ -6,6 +6,15 @@
 
 Inspired by Ferrite on the Radtel RT-950 Pro, **K5OS** pairs a **crystal-locked Bell 202 APRS TX stack**, **Foxhunt (CW) beacon mode (`F + 0`)**, **CRC-32-protected custom Codeplug v1** (no legacy `< 0x1E00` EEPROM reads/writes when `CP:OK`), a **single-VFO (A/B) main screen with live APRS/Fox dashboard**, **Spectrum / band scope**, **boot-time calibration sanity check**, and **hard EEPROM write-protection** with a zero-install Web Serial **Companion App**.
 
+## Screenshots
+| Boot Splash | Main Screen (APRS) |
+| :---: | :---: |
+| ![K5OS Boot Screen](docs/screenshots/k5os-boot.png) | ![K5OS Main Screen APRS](docs/screenshots/k5os-main-aprs.png) |
+
+| Main Screen (Fox Mode) | Menu (`SysInf`) |
+| :---: | :---: |
+| ![K5OS Main Screen Fox Mode](docs/screenshots/k5os-main-fox.png) | ![K5OS Menu SysInf](docs/screenshots/k5os-menu-sysinf.png) |
+
 ## What's New in v1.2
 - **Foxhunt CW Beacon Mode (`F + 0`)** — transmits 800 Hz FM CW (`A–Z`, `0–9`, `/`, `-`, space) with configurable **CW text**, **repeat interval**, and **WPM** in the Web Companion (`0x1860–0x187F`, default `"MOE"`, `30s`, `15 WPM`). Live **`FOX:<N>s`** countdown appears on row 6 when armed.
 - **On-radio Fox controls & safety** — **`Menu → FoxRep`** (`10s–300s`) and **`Menu → FoxWpm`** (`10–25 WPM`) persist to EEPROM; Fox Mode auto-stops when switching **MR ↔ VFO**, **A ↔ B**, changing **bands**, or typing a new VFO frequency.
