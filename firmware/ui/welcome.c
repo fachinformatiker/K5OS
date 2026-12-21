@@ -129,7 +129,16 @@ void UI_DisplayWelcome(void)
             gFrameBuffer[4][i] ^= 0xFF;
         }
 
-        UI_PrintStringSmallNormal("APRS + SCOPE", 0, 127, 6);
+        uint8_t cal_sample[16];
+        EEPROM_ReadBuffer(0x1E00, cal_sample, sizeof(cal_sample));
+        bool cal_erased = true;
+        for (uint8_t i = 0; i < sizeof(cal_sample); i++) {
+            if (cal_sample[i] != 0xFFu) {
+                cal_erased = false;
+                break;
+            }
+        }
+        UI_PrintStringSmallNormal(cal_erased ? "CAL ERASED!" : "APRS + SCOPE", 0, 127, 6);
 
         /*
         #ifdef ENABLE_FEAT_F4HWN_RESCUE_OPS

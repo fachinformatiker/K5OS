@@ -119,6 +119,27 @@ bool K5OS_Codeplug_ReadAprsPreset(uint8_t idx, char out[32])
     return out[0] != '\0';
 }
 
+bool K5OS_Codeplug_IsAprsFreqAllowed(uint32_t freq_10hz)
+{
+    uint32_t freqs[K5OS_APRS_FREQ_COUNT];
+    EEPROM_ReadBuffer(K5OS_APRS_FREQS_OFFSET, freqs, sizeof(freqs));
+    bool any = false;
+    for (uint8_t i = 0; i < K5OS_APRS_FREQ_COUNT; i++) {
+        if (freqs[i] != 0u) {
+            any = true;
+            if (freqs[i] == freq_10hz) {
+                return true;
+            }
+        }
+    }
+    if (any) {
+        return false;
+    }
+    /* Built-in defaults when codeplug has no custom list (10 Hz units) */
+    return freq_10hz == 14480000u || freq_10hz == 14439000u || freq_10hz == 14517500u ||
+           freq_10hz == 14466000u || freq_10hz == 43250000u || freq_10hz == 43380000u;
+}
+
 bool K5OS_Codeplug_BitmapHas(const uint8_t bitmap[20], uint8_t ch_idx)
 {
     if (ch_idx >= K5OS_CHANNEL_COUNT) {

@@ -42,6 +42,14 @@
         <div class="progress-wrap" aria-hidden="true">
           <div id="progress-bar" class="progress-bar"></div>
         </div>
+
+        <div id="diag-strip" class="diag-strip mono">
+          <span>Mode: <strong id="diag-mode">—</strong></span>
+          <span>Codeplug: <strong id="diag-cp">—</strong></span>
+          <span>Zone: <strong id="diag-zone">—</strong></span>
+          <span>APRS: <strong id="diag-aprs">—</strong></span>
+          <span>Backup SHA-256: <strong id="diag-sha">—</strong></span>
+        </div>
       </section>
 
       <section class="panel">
@@ -85,6 +93,9 @@
         </div>
         <div class="controls">
           <button id="btn-add-ch" class="btn" disabled>+ Add Channel</button>
+          <button id="btn-export-json" class="btn" disabled>Export JSON</button>
+          <label class="btn" for="file-import-json">Import JSON</label>
+          <input id="file-import-json" type="file" accept=".json" hidden />
         </div>
       </section>
 
@@ -137,6 +148,24 @@
               <option value="7">HIGH (~5W)</option>
             </select>
           </label>
+          <label class="field">
+            <span>Set All Ch Mod</span>
+            <select id="set-all-mod">
+              <option value="">— pick to apply —</option>
+              <option value="FM">FM</option>
+              <option value="AM">AM</option>
+              <option value="USB">USB</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Set All Ch BW</span>
+            <select id="set-all-bw">
+              <option value="">— pick to apply —</option>
+              <option value="W">W (Wide)</option>
+              <option value="N">N (Narrow)</option>
+              <option value="N+">N+ (Narrower)</option>
+            </select>
+          </label>
         </div>
       </section>
 
@@ -183,11 +212,24 @@
             <span>Preset 3 (On-radio selectable)</span>
             <input id="aprs-p3" type="text" maxlength="31" placeholder="Mobile / En route" />
           </label>
+          <label class="field">
+            <span>Auto-Beacon (s)</span>
+            <input id="aprs-beacon-sec" type="number" min="0" max="65535" value="0" />
+          </label>
+          <label class="field field-wide">
+            <span>Allowed APRS Freqs (MHz, comma-separated, max 8)</span>
+            <input id="aprs-allowed-freqs" type="text" placeholder="144.800, 144.390, 145.175, 144.660, 432.500, 433.800" />
+          </label>
           <label class="check">
             <input id="aprs-enabled" type="checkbox" />
             <span>Enable APRS beacon config</span>
           </label>
+          <label class="check">
+            <input id="aprs-freq-guard" type="checkbox" />
+            <span>APRS TX frequency guard</span>
+          </label>
         </div>
+        <div id="aprs-map"></div>
       </section>
 
       <section class="panel">
@@ -221,6 +263,9 @@
         <div class="controls">
           <label class="btn" for="file-fw">Select .packed.bin</label>
           <input id="file-fw" type="file" accept=".bin" hidden />
+          <button id="btn-fetch-releases" class="btn">Fetch GitHub Releases</button>
+          <select id="sel-release" style="display:none;background:#0e131b;border:1px solid var(--border);border-radius:8px;color:var(--text);padding:0.45rem 0.6rem;font-size:0.85rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace"></select>
+          <button id="btn-load-release" class="btn" style="display:none">Load Selected</button>
           <button id="btn-flash-fw" class="btn primary" disabled>
             Flash Firmware (DFU)
           </button>

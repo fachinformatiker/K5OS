@@ -253,7 +253,7 @@ ifeq ($(ENABLE_FEAT_F4HWN),1)
 	EDITION_STRING ?= Custom
 
 	AUTHOR_STRING ?= K5OS
-	VERSION_STRING ?= v1.0
+	VERSION_STRING ?= v1.1
 
 	SQL_TONE ?= 550 # For SA818, use 600 and python3 sa818.py --port /dev/ttyS2 radio --frequency 434.975 --ctcss 71.9 --tail Open
 else

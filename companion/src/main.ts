@@ -1,5 +1,7 @@
 import { decodeAprsAx25 } from "./aprs-decode";
+import { AprsMapPicker } from "./aprs-map";
 import { exportChirpCsv, importChirpCsv } from "./chirp-csv";
+import { diffCodeplugs } from "./codeplug-diff";
 import { flashFirmwareDFU, unpackFirmwareWithMeta } from "./dfu-flasher";
 import { decodeKissStream } from "./kiss";
 import {
@@ -50,8 +52,16 @@ const btnAddCh = document.getElementById("btn-add-ch") as HTMLButtonElement;
 const chTbody = document.getElementById("ch-tbody") as HTMLTableSectionElement;
 const btnExportK5os = document.getElementById("btn-export-k5os") as HTMLButtonElement;
 const btnExportCsv = document.getElementById("btn-export-csv") as HTMLButtonElement;
+const btnExportJson = document.getElementById("btn-export-json") as HTMLButtonElement;
+const fileImportJson = document.getElementById("file-import-json") as HTMLInputElement;
 const btnWriteK5os = document.getElementById("btn-write-k5os") as HTMLButtonElement;
 const importSummary = document.getElementById("import-summary") as HTMLDivElement;
+
+const diagMode = document.getElementById("diag-mode") as HTMLElement;
+const diagCp = document.getElementById("diag-cp") as HTMLElement;
+const diagZone = document.getElementById("diag-zone") as HTMLElement;
+const diagAprs = document.getElementById("diag-aprs") as HTMLElement;
+const diagSha = document.getElementById("diag-sha") as HTMLElement;
 
 const setSql = document.getElementById("set-sql") as HTMLInputElement;
 const setTot = document.getElementById("set-tot") as HTMLInputElement;
@@ -61,6 +71,8 @@ const setBlTime = document.getElementById("set-bltime") as HTMLInputElement;
 const setDw = document.getElementById("set-dw") as HTMLInputElement;
 const setMdf = document.getElementById("set-mdf") as HTMLSelectElement;
 const setAllPwr = document.getElementById("set-all-pwr") as HTMLSelectElement;
+const setAllMod = document.getElementById("set-all-mod") as HTMLSelectElement;
+const setAllBw = document.getElementById("set-all-bw") as HTMLSelectElement;
 
 const POWER_LABELS: Array<[number, string]> = [
   [1, "LOW1"], [2, "LOW2"], [3, "LOW3"], [4, "LOW4"], [5, "LOW5"], [6, "MID"], [7, "HIGH"],
@@ -95,6 +107,24 @@ setAllPwr.addEventListener("change", () => {
   log(`Applied TX power level ${p} to all ${loadedCodeplug.channels.length} channels.`);
 });
 
+setAllMod.addEventListener("change", () => {
+  if (!loadedCodeplug || !setAllMod.value) return;
+  const mod = setAllMod.value as Modulation;
+  for (const ch of loadedCodeplug.channels) ch.modulation = mod;
+  setAllMod.value = "";
+  renderChannels();
+  log(`Applied modulation ${mod} to all ${loadedCodeplug.channels.length} channels.`);
+});
+
+setAllBw.addEventListener("change", () => {
+  if (!loadedCodeplug || !setAllBw.value) return;
+  const bw = setAllBw.value as Bandwidth;
+  for (const ch of loadedCodeplug.channels) ch.bandwidth = bw;
+  setAllBw.value = "";
+  renderChannels();
+  log(`Applied bandwidth ${bw} to all ${loadedCodeplug.channels.length} channels.`);
+});
+
 const aprsCall = document.getElementById("aprs-call") as HTMLInputElement;
 const aprsSsid = document.getElementById("aprs-ssid") as HTMLInputElement;
 const aprsPath = document.getElementById("aprs-path") as HTMLInputElement;
@@ -105,7 +135,54 @@ const aprsComment = document.getElementById("aprs-comment") as HTMLInputElement;
 const aprsP1 = document.getElementById("aprs-p1") as HTMLInputElement;
 const aprsP2 = document.getElementById("aprs-p2") as HTMLInputElement;
 const aprsP3 = document.getElementById("aprs-p3") as HTMLInputElement;
+const aprsBeaconSec = document.getElementById("aprs-beacon-sec") as HTMLInputElement;
+const aprsAllowedFreqsInput = document.getElementById("aprs-allowed-freqs") as HTMLInputElement;
 const aprsEnabled = document.getElementById("aprs-enabled") as HTMLInputElement;
+
+const DEFAULT_APRS_FREQS_MHZ = [144.8, 144.39, 145.175, 144.66, 432.5, 433.8];
+
+function readAprsAllowedFreqs(): number[] {
+  const raw = aprsAllowedFreqsInput.value.trim();
+  if (!raw) return [];
+  return raw
+    .split(/[\s,;]+/)
+    .map((s) => Number(s))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .slice(0, 8)
+    .map((mhz) => Math.round(mhz * 100000));
+}
+
+function populateAprsAllowedFreqs(freqs?: number[]): void {
+  if (freqs && freqs.length > 0) {
+    aprsAllowedFreqsInput.value = freqs.map((f) => (f / 100000).toFixed(3)).join(", ");
+  } else {
+    aprsAllowedFreqsInput.value = DEFAULT_APRS_FREQS_MHZ.map((f) => f.toFixed(3)).join(", ");
+  }
+}
+const aprsFreqGuard = document.getElementById("aprs-freq-guard") as HTMLInputElement;
+const aprsMapEl = document.getElementById("aprs-map") as HTMLDivElement;
+
+const aprsMap = new AprsMapPicker({
+  container: aprsMapEl,
+  lat: Number(aprsLat.value) || 52.52,
+  lon: Number(aprsLon.value) || 13.405,
+  zoom: 10,
+  onPick: (lat, lon) => {
+    aprsLat.value = lat.toFixed(4);
+    aprsLon.value = lon.toFixed(4);
+    log(`Picked APRS beacon position: ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
+  },
+});
+
+const syncMapFromInputs = (): void => {
+  const lat = Number(aprsLat.value);
+  const lon = Number(aprsLon.value);
+  if (Number.isFinite(lat) && Number.isFinite(lon) && (lat !== 0 || lon !== 0)) {
+    aprsMap.setPosition(lat, lon);
+  }
+};
+aprsLat.addEventListener("change", syncMapFromInputs);
+aprsLon.addEventListener("change", syncMapFromInputs);
 
 function readAprsPresets(): string[] {
   return [aprsP1.value.trim(), aprsP2.value.trim(), aprsP3.value.trim()];
@@ -122,6 +199,7 @@ function readAprsForm(): K5Codeplug["aprs"] {
   if (!callsign && !aprsEnabled.checked) return undefined;
   return {
     enabled: aprsEnabled.checked,
+    freqGuard: aprsFreqGuard.checked,
     callsign,
     ssid: Math.max(0, Math.min(15, Number(aprsSsid.value) || 0)),
     path: (aprsPath.value.trim() || "WIDE1").toUpperCase(),
@@ -130,7 +208,7 @@ function readAprsForm(): K5Codeplug["aprs"] {
     lonE4: Math.round((Number(aprsLon.value) || 0) * 10000),
     symTable: "/",
     symCode: ">",
-    beaconSec: 0,
+    beaconSec: Math.max(0, Math.min(65535, Number(aprsBeaconSec.value) || 0)),
     comment: aprsComment.value.trim(),
   };
 }
@@ -138,19 +216,40 @@ function readAprsForm(): K5Codeplug["aprs"] {
 function populateAprsForm(aprs: K5Codeplug["aprs"]): void {
   if (!aprs) return;
   aprsEnabled.checked = aprs.enabled;
+  aprsFreqGuard.checked = Boolean(aprs.freqGuard);
   aprsCall.value = aprs.callsign;
   aprsSsid.value = String(aprs.ssid);
   aprsPath.value = aprs.path;
   aprsPathSsid.value = String(aprs.pathSsid);
   aprsLat.value = (aprs.latE4 / 10000).toFixed(4);
   aprsLon.value = (aprs.lonE4 / 10000).toFixed(4);
+  aprsBeaconSec.value = String(aprs.beaconSec || 0);
   aprsComment.value = aprs.comment;
+  syncMapFromInputs();
 }
 
 let client: Uvk5Client | null = null;
 let verifiedDump: Uint8Array | null = null;
+let verifiedCalHash = "";
 let loadedCodeplug: K5Codeplug | null = null;
+let radioBaseline: K5Codeplug | null = null;
 let connectedFwVersion = "";
+
+function updateDiagnostics(): void {
+  diagMode.textContent = client ? (isK5osConnected() ? "K5OS" : "Legacy") : "Disconnected";
+  diagCp.textContent = loadedCodeplug ? `v${loadedCodeplug.version} (${loadedCodeplug.channels.length} ch)` : "—";
+  if (loadedCodeplug && loadedCodeplug.zones.length > 0) {
+    const active = loadedCodeplug.zones.find((z) => z.index === loadedCodeplug!.settings.activeZone) ?? loadedCodeplug.zones[0];
+    diagZone.textContent = `Z${active.index}:${active.name}`;
+  } else {
+    diagZone.textContent = "—";
+  }
+  const aprs = loadedCodeplug?.aprs;
+  diagAprs.textContent = aprs?.enabled
+    ? `${aprs.callsign || "ON"}${aprs.freqGuard ? " [GUARD]" : ""}`
+    : "OFF";
+  diagSha.textContent = verifiedCalHash ? `${verifiedCalHash.slice(0, 12)}…` : "—";
+}
 
 function isK5osConnected(): boolean {
   return connectedFwVersion.toUpperCase().includes("K5OS");
@@ -210,6 +309,7 @@ btnConnect.addEventListener("click", async () => {
       btnBackup.disabled = true;
       connectedFwVersion = "";
       updateWriteGate();
+      updateDiagnostics();
       setStatus("Disconnected");
       fwVersion.textContent = "";
       log("Disconnected.");
@@ -227,6 +327,7 @@ btnConnect.addEventListener("click", async () => {
     btnConnect.textContent = "Disconnect";
     btnBackup.disabled = false;
     updateWriteGate();
+    updateDiagnostics();
     log(`Connected. Firmware version: "${info.version}" (locked=${info.isLocked})`);
   } catch (err) {
     setStatus("Connection failed", "err");
@@ -266,9 +367,11 @@ btnBackup.addEventListener("click", async () => {
     const calHash = await sha256Hex(cal);
 
     verifiedDump = pass1;
+    verifiedCalHash = calHash;
     btnDownloadFull.disabled = false;
     btnDownloadCal.disabled = false;
     updateWriteGate();
+    updateDiagnostics();
     setStatus("Backup verified", "ok");
     log(`VERIFIED ${EEPROM_SIZE} B EEPROM (SHA-256: ${fullHash})`);
     log(`VERIFIED ${CAL_SIZE} B Calibration 0x1E00-0x1FFF (SHA-256: ${calHash})`);
@@ -295,16 +398,48 @@ btnDownloadCal.addEventListener("click", () => {
   log("Saved 512 B factory calibration backup.");
 });
 
+let dragFromIdx = -1;
+
 function renderChannels(): void {
   chTbody.textContent = "";
   if (!loadedCodeplug) return;
 
   for (const ch of loadedCodeplug.channels) {
     const tr = document.createElement("tr");
+    tr.draggable = true;
+    tr.addEventListener("dragstart", () => {
+      dragFromIdx = ch.index;
+      tr.classList.add("dragging");
+    });
+    tr.addEventListener("dragend", () => {
+      dragFromIdx = -1;
+      tr.classList.remove("dragging");
+    });
+    tr.addEventListener("dragover", (ev) => {
+      ev.preventDefault();
+      tr.classList.add("drag-over");
+    });
+    tr.addEventListener("dragleave", () => {
+      tr.classList.remove("drag-over");
+    });
+    tr.addEventListener("drop", (ev) => {
+      ev.preventDefault();
+      tr.classList.remove("drag-over");
+      if (!loadedCodeplug || dragFromIdx < 0 || dragFromIdx === ch.index) return;
+      const list = [...loadedCodeplug.channels];
+      const [moved] = list.splice(dragFromIdx, 1);
+      list.splice(ch.index, 0, moved);
+      loadedCodeplug.channels = list.map((item, idx) => ({ ...item, index: idx }));
+      summarizeCodeplug(loadedCodeplug, "Reordered");
+    });
 
     const tdIdx = document.createElement("td");
     tdIdx.className = "mono muted";
-    tdIdx.textContent = String(ch.index);
+    const handle = document.createElement("span");
+    handle.className = "drag-handle";
+    handle.textContent = "⋮⋮";
+    handle.title = "Drag to reorder";
+    tdIdx.append(handle, document.createTextNode(String(ch.index)));
     tr.appendChild(tdIdx);
 
     const tdName = document.createElement("td");
@@ -385,6 +520,17 @@ function renderChannels(): void {
     tr.appendChild(tdPwr);
 
     const tdDel = document.createElement("td");
+    tdDel.style.whiteSpace = "nowrap";
+    const btnDup = document.createElement("button");
+    btnDup.className = "ch-del";
+    btnDup.textContent = "⧉";
+    btnDup.title = "Duplicate channel";
+    btnDup.addEventListener("click", () => {
+      if (!loadedCodeplug || loadedCodeplug.channels.length >= CHANNEL_COUNT) return;
+      const copy = { ...ch, index: loadedCodeplug.channels.length };
+      loadedCodeplug.channels.push(copy);
+      summarizeCodeplug(loadedCodeplug, "Edited");
+    });
     const btnDel = document.createElement("button");
     btnDel.className = "ch-del";
     btnDel.textContent = "×";
@@ -396,7 +542,7 @@ function renderChannels(): void {
         .map((item, idx) => ({ ...item, index: idx }));
       summarizeCodeplug(loadedCodeplug, "Edited");
     });
-    tdDel.appendChild(btnDel);
+    tdDel.append(btnDup, btnDel);
     tr.appendChild(tdDel);
 
     chTbody.appendChild(tr);
@@ -586,6 +732,9 @@ btnKissListen.addEventListener("click", async () => {
           const pkt = decodeAprsAx25(f);
           if (pkt) {
             const coord = pkt.lat !== undefined && pkt.lon !== undefined ? ` [${pkt.lat}, ${pkt.lon}] ${pkt.mapUrl}` : "";
+            if (pkt.lat !== undefined && pkt.lon !== undefined) {
+              aprsMap.addStation({ call: pkt.src, lat: pkt.lat, lon: pkt.lon });
+            }
             kissLogEl.textContent += `[${new Date().toLocaleTimeString()}] ${pkt.src}>${pkt.dest}: ${pkt.info}${coord}\n`;
           } else {
             const text = new TextDecoder().decode(f).replace(/[^\x20-\x7e]/g, ".");
@@ -686,11 +835,14 @@ function summarizeCodeplug(cp: K5Codeplug, origin: string): void {
   populateSettingsForm(cp);
   populateAprsForm(cp.aprs);
   populateAprsPresets(cp.aprsPresets);
+  populateAprsAllowedFreqs(cp.aprsAllowedFreqs);
   btnExportK5os.disabled = false;
   btnExportCsv.disabled = false;
+  btnExportJson.disabled = false;
   btnSaveProfile.disabled = false;
   btnAddCh.disabled = cp.channels.length >= CHANNEL_COUNT;
   updateWriteGate();
+  updateDiagnostics();
   renderChannels();
   renderZones();
   importSummary.textContent =
@@ -710,10 +862,12 @@ btnReadRadio.addEventListener("click", async () => {
     });
     if (isK5Codeplug(bytes)) {
       const cp = decodeCodeplug(bytes);
+      radioBaseline = structuredClone(cp);
       summarizeCodeplug(cp, "From Radio (K5OS v1)");
       log(`Loaded native K5OS v${cp.version} codeplug from radio (${cp.channels.length} ch, CRC-32 OK).`);
     } else {
       const res = importLegacyDump(bytes);
+      radioBaseline = structuredClone(res.codeplug);
       summarizeCodeplug(res.codeplug, "From Radio (Legacy Import)");
       log(
         `Radio has legacy EEPROM -> converted to K5OS v1 (${res.importedChannels} ch imported, ${res.skippedChannels} empty).`,
@@ -839,6 +993,7 @@ btnExportK5os.addEventListener("click", () => {
   applySettingsForm(loadedCodeplug);
   loadedCodeplug.aprs = readAprsForm();
   loadedCodeplug.aprsPresets = readAprsPresets();
+  loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
   const encoded = encodeCodeplug(loadedCodeplug);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   downloadBlob(encoded, `k5os-codeplug-v1-${stamp}.k5os.bin`);
@@ -848,12 +1003,18 @@ btnExportK5os.addEventListener("click", () => {
 btnWriteK5os.addEventListener("click", async () => {
   const backupOk = isK5osConnected() || Boolean(verifiedDump) || chkBackupConfirmed.checked;
   if (!client || !backupOk || !loadedCodeplug) return;
+  applySettingsForm(loadedCodeplug);
+  loadedCodeplug.aprs = readAprsForm();
+  loadedCodeplug.aprsPresets = readAprsPresets();
+  loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
+  const diff = diffCodeplugs(radioBaseline, loadedCodeplug);
+  if (!window.confirm(`Write K5OS Codeplug v1 (0x0000–0x1DFF)?\n\n${diff.summary}`)) {
+    log("Codeplug write cancelled.");
+    return;
+  }
   btnWriteK5os.disabled = true;
   progressBar.style.width = "0%";
   try {
-    applySettingsForm(loadedCodeplug);
-    loadedCodeplug.aprs = readAprsForm();
-    loadedCodeplug.aprsPresets = readAprsPresets();
     const encoded = encodeCodeplug(loadedCodeplug);
     log("Writing K5OS Codeplug v1 to 0x0000-0x1DFF (calibration untouched)...");
     await client.writeCodeplug(encoded, (p) => {
@@ -866,6 +1027,7 @@ btnWriteK5os.addEventListener("click", async () => {
     if (!arraysEqual(encoded, readback)) {
       throw new Error("Write verification FAILED! Re-check cable and retry.");
     }
+    radioBaseline = structuredClone(loadedCodeplug);
     setStatus("Codeplug written & verified", "ok");
     log("SUCCESS: K5OS Codeplug v1 written and verified (0x1E00-0x1FFF untouched).");
   } catch (err) {
@@ -877,3 +1039,115 @@ btnWriteK5os.addEventListener("click", async () => {
 });
 
 log("K5OS Companion ready. Connect your UV-K5 V1 (normal mode, not DFU) to begin.");
+
+// --- JSON Profile Export / Import (#7) ---
+btnExportJson.addEventListener("click", () => {
+  if (!loadedCodeplug) return;
+  applySettingsForm(loadedCodeplug);
+  loadedCodeplug.aprs = readAprsForm();
+  loadedCodeplug.aprsPresets = readAprsPresets();
+  loadedCodeplug.aprsAllowedFreqs = readAprsAllowedFreqs();
+  const blob = new Blob([JSON.stringify(loadedCodeplug, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `k5os-codeplug-v${loadedCodeplug.version}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  log(`Exported K5OS codeplug JSON (${loadedCodeplug.channels.length} channels).`);
+});
+
+fileImportJson.addEventListener("change", async () => {
+  const file = fileImportJson.files?.[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text()) as K5Codeplug;
+    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.channels) || !parsed.settings) {
+      throw new Error("Invalid K5OS JSON codeplug structure.");
+    }
+    summarizeCodeplug(parsed, `JSON (${file.name})`);
+    log(`Imported K5OS JSON "${file.name}" (${parsed.channels.length} channels).`);
+  } catch (err) {
+    log(`ERROR: JSON import failed: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    fileImportJson.value = "";
+  }
+});
+
+// --- Direct GitHub Releases Firmware Picker (#6) ---
+const btnFetchReleases = document.getElementById("btn-fetch-releases") as HTMLButtonElement;
+const selRelease = document.getElementById("sel-release") as HTMLSelectElement;
+const btnLoadRelease = document.getElementById("btn-load-release") as HTMLButtonElement;
+
+interface GhReleaseAsset {
+  name: string;
+  browser_download_url: string;
+}
+
+interface GhRelease {
+  tag_name: string;
+  assets: GhReleaseAsset[];
+}
+
+btnFetchReleases.addEventListener("click", async () => {
+  btnFetchReleases.disabled = true;
+  try {
+    log("Fetching K5OS releases from GitHub...");
+    const resp = await fetch("https://api.github.com/repos/fachinformatiker/K5OS/releases");
+    if (!resp.ok) {
+      throw new Error(`GitHub API HTTP ${resp.status}`);
+    }
+    const releases = (await resp.json()) as GhRelease[];
+    selRelease.textContent = "";
+    let count = 0;
+    for (const rel of releases) {
+      for (const asset of rel.assets) {
+        if (!asset.name.toLowerCase().endsWith(".packed.bin")) continue;
+        const opt = document.createElement("option");
+        opt.value = asset.browser_download_url;
+        opt.textContent = `${rel.tag_name} — ${asset.name}`;
+        selRelease.appendChild(opt);
+        count++;
+      }
+    }
+    if (count === 0) {
+      log("No .packed.bin release assets published on GitHub yet.");
+      selRelease.style.display = "none";
+      btnLoadRelease.style.display = "none";
+      return;
+    }
+    selRelease.style.display = "";
+    btnLoadRelease.style.display = "";
+    log(`Found ${count} firmware release asset(s). Select one and click Load Selected.`);
+  } catch (err) {
+    log(`ERROR: Failed to fetch releases: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    btnFetchReleases.disabled = false;
+  }
+});
+
+btnLoadRelease.addEventListener("click", async () => {
+  const url = selRelease.value;
+  if (!url) return;
+  btnLoadRelease.disabled = true;
+  try {
+    log(`Downloading ${url}...`);
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error(`Download HTTP ${resp.status}`);
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    const { raw, version } = unpackFirmwareWithMeta(bytes);
+    const hash = await sha256Hex(bytes);
+    selectedFwPacked = bytes;
+    const label = version ? ` — ${version}` : "";
+    fwStatusEl.textContent = `Ready${label} (${raw.length} B padded, CRC-16 OK, SHA-256 ${hash.slice(0, 12)}…)`;
+    log(`Loaded release firmware${label} (SHA-256: ${hash}).`);
+  } catch (err) {
+    fwStatusEl.textContent = `Release load failed: ${err instanceof Error ? err.message : String(err)}`;
+    log(`ERROR: ${err instanceof Error ? err.message : String(err)}`);
+  } finally {
+    btnLoadRelease.disabled = false;
+    updateFlashGate();
+  }
+});
+
+updateDiagnostics();

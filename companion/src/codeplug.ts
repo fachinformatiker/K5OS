@@ -22,6 +22,8 @@ export const APRS_SIZE = 64;
 export const APRS_PRESET_OFFSET = 0x17e0;
 export const APRS_PRESET_COUNT = 3;
 export const APRS_PRESET_SIZE = 32;
+export const APRS_FREQS_OFFSET = 0x1840;
+export const APRS_FREQ_COUNT = 8;
 
 export const MAGIC = "K5OS";
 export const SCHEMA_VERSION = 1;
@@ -77,6 +79,7 @@ export interface K5Settings {
 
 export interface K5AprsConfig {
   enabled: boolean;
+  freqGuard?: boolean;
   callsign: string;
   ssid: number;
   path: string;
@@ -97,6 +100,7 @@ export interface K5Codeplug {
   channels: K5Channel[];
   aprs?: K5AprsConfig;
   aprsPresets?: string[];
+  aprsAllowedFreqs?: number[]; // Up to 8 allowed APRS freqs in 10 Hz units
 }
 
 const CRC32_TABLE = new Uint32Array(256);
@@ -225,7 +229,7 @@ export function encodeCodeplug(cp: K5Codeplug): Uint8Array {
     buf[a + 24] = (cp.aprs.symTable || "/").charCodeAt(0);
     buf[a + 25] = (cp.aprs.symCode || ">").charCodeAt(0);
     dv.setUint16(a + 26, cp.aprs.beaconSec & 0xffff, true);
-    buf[a + 28] = cp.aprs.enabled ? 1 : 0;
+    buf[a + 28] = (cp.aprs.enabled ? 0x01 : 0) | (cp.aprs.freqGuard ? 0x02 : 0);
     writeAscii(buf, a + 29, 35, cp.aprs.comment);
   }
 
@@ -233,6 +237,13 @@ export function encodeCodeplug(cp: K5Codeplug): Uint8Array {
   if (cp.aprsPresets) {
     for (let i = 0; i < APRS_PRESET_COUNT; i++) {
       writeAscii(buf, APRS_PRESET_OFFSET + i * APRS_PRESET_SIZE, APRS_PRESET_SIZE, cp.aprsPresets[i] || "");
+    }
+  }
+
+  // Allowed APRS Frequencies (0x1840..0x185F, 8 x uint32 LE in 10 Hz units)
+  if (cp.aprsAllowedFreqs) {
+    for (let i = 0; i < APRS_FREQ_COUNT; i++) {
+      dv.setUint32(APRS_FREQS_OFFSET + i * 4, (cp.aprsAllowedFreqs[i] || 0) >>> 0, true);
     }
   }
 
@@ -345,6 +356,7 @@ export function decodeCodeplug(raw: Uint8Array): K5Codeplug {
     aprsCallsign.length > 0 || (raw[a + 28] & 1) !== 0
       ? {
           enabled: (raw[a + 28] & 1) !== 0,
+          freqGuard: (raw[a + 28] & 2) !== 0,
           callsign: aprsCallsign,
           ssid: raw[a + 7] & 0x0f,
           path: readAscii(raw, a + 8, 7) || "WIDE1",
@@ -363,5 +375,11 @@ export function decodeCodeplug(raw: Uint8Array): K5Codeplug {
     aprsPresets.push(readAscii(raw, APRS_PRESET_OFFSET + i * APRS_PRESET_SIZE, APRS_PRESET_SIZE));
   }
 
-  return { version, settings, zones, scanLists, channels, aprs, aprsPresets };
+  const aprsAllowedFreqs: number[] = [];
+  for (let i = 0; i < APRS_FREQ_COUNT; i++) {
+    const f = dv.getUint32(APRS_FREQS_OFFSET + i * 4, true);
+    if (f > 0) aprsAllowedFreqs.push(f);
+  }
+
+  return { version, settings, zones, scanLists, channels, aprs, aprsPresets, aprsAllowedFreqs };
 }

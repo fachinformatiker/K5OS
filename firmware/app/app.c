@@ -1716,7 +1716,7 @@ void APP_TimeSlice500ms(void)
         && gScreenToDisplay != DISPLAY_AIRCOPY
 #endif
     ) {
-        if (gEeprom.AUTO_KEYPAD_LOCK && gKeyLockCountdown > 0 && !gDTMF_InputMode
+        if (!gK5OS_CodeplugValid && gEeprom.AUTO_KEYPAD_LOCK && gKeyLockCountdown > 0 && !gDTMF_InputMode
             && gScreenToDisplay != DISPLAY_MENU && --gKeyLockCountdown == 0)
         {
             gEeprom.KEY_LOCK = true;     // lock the keyboard

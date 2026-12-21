@@ -33,6 +33,7 @@
 #include "driver/keyboard.h"
 #include "frequencies.h"
 #include "helper/battery.h"
+#include "k5os_aprs_tx.h"
 #include "misc.h"
 #include "settings.h"
 #if defined(ENABLE_OVERLAY)
@@ -291,6 +292,11 @@ int MENU_GetLimits(uint8_t menu_id, int32_t *pMin, int32_t *pMax)
             //*pMin = 0;
             *pMax = 10;
             break;
+        #ifndef ENABLE_VOX
+            case MENU_VOX:
+                *pMax = 5;
+                break;
+        #endif
 
         case MENU_MEM_CH:
         case MENU_1_CALL:
@@ -596,6 +602,10 @@ void MENU_AcceptSetting(void)
                 SETTINGS_LoadCalibration();
                 gFlagReconfigureVfos = true;
                 gUpdateStatus        = true;
+                break;
+        #else
+            case MENU_VOX:
+                K5OS_APRS_SetBeaconMenuIdx((uint8_t)gSubMenuSelection);
                 break;
         #endif
 
@@ -1104,6 +1114,10 @@ void MENU_ShowCurrentSetting(void)
 #ifdef ENABLE_VOX
         case MENU_VOX:
             gSubMenuSelection = gEeprom.VOX_SWITCH ? gEeprom.VOX_LEVEL + 1 : 0;
+            break;
+#else
+        case MENU_VOX:
+            gSubMenuSelection = K5OS_APRS_GetBeaconMenuIdx();
             break;
 #endif
 

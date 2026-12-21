@@ -289,17 +289,26 @@ void UI_DisplayStatus()
         */
     }
 
-    if (gK5OS_AprsEnabled && (x + 38u) < x2) {
-        char tag[10];
-        tag[0] = 'P';
-        tag[1] = (char)('1' + (gK5OS_AprsPresetIdx % K5OS_APRS_PRESET_COUNT));
-        tag[2] = ' ';
-        tag[3] = 'Z';
-        tag[4] = (char)('0' + (K5OS_Zones_GetActive() % 10u));
-        tag[5] = '\0';
-        UI_PrintStringSmallBufferNormal(tag, line + x + 10);
-    } else if ((x + 38u) < x2) {
-        UI_PrintStringSmallBufferNormal(K5OS_Zones_GetActiveName(), line + x + 10);
+    const unsigned int zone_x = x + 10u;
+    if (zone_x < x2 && x2 <= LCD_WIDTH) {
+        const unsigned int max_chars = (x2 - zone_x) / 7u;
+        if (gK5OS_AprsEnabled && max_chars >= 4u) {
+            char tag[8];
+            tag[0] = 'P';
+            tag[1] = (char)('1' + (gK5OS_AprsPresetIdx % K5OS_APRS_PRESET_COUNT));
+            tag[2] = 'Z';
+            tag[3] = (char)('0' + (K5OS_Zones_GetActive() % 10u));
+            tag[4] = '\0';
+            UI_PrintStringSmallBufferNormal(tag, line + zone_x);
+        } else if (max_chars >= 1u) {
+            char zname[11];
+            strncpy(zname, K5OS_Zones_GetActiveName(), sizeof(zname) - 1u);
+            zname[sizeof(zname) - 1u] = '\0';
+            if (max_chars < sizeof(zname)) {
+                zname[max_chars] = '\0';
+            }
+            UI_PrintStringSmallBufferNormal(zname, line + zone_x);
+        }
     }
 
     /* Crisp light status bar with clean 1px bottom rule (no LCD flicker) */

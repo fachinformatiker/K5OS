@@ -29,6 +29,7 @@
 #include "../external/printf/printf.h"
 #include "../frequencies.h"
 #include "../helper/battery.h"
+#include "../k5os_aprs_tx.h"
 #include "../k5os_codeplug.h"
 #include "../k5os_zones.h"
 #include "../misc.h"
@@ -131,7 +132,11 @@ const t_menu_item MenuList[] =
         {"AM Fix",      MENU_AM_FIX        },
     #endif
 #endif
+#ifdef ENABLE_VOX
     {"VOX",         MENU_VOX           },
+#else
+    {"AprsB",       MENU_VOX           },
+#endif
 #ifdef ENABLE_FEAT_F4HWN
     {"SysInf",      MENU_VOL           }, // was "VOL"
 #else
@@ -438,6 +443,8 @@ const t_sidefunction gSubMenu_SIDEFUNCTIONS[] =
 #endif
 #ifdef ENABLE_ALARM
     {"ALARM",           ACTION_OPT_ALARM},
+#else
+    {"APRS\nAUTO",      ACTION_OPT_ALARM},
 #endif
 #ifdef ENABLE_FMRADIO
     {"FM RADIO",        ACTION_OPT_FM},
@@ -721,7 +728,14 @@ void UI_DisplayMenu(void)
             #ifdef ENABLE_VOX
                 sprintf(String, gSubMenuSelection == 0 ? gSubMenu_OFF_ON[0] : "%u", gSubMenuSelection);
             #else
-                strcpy(String, gSubMenu_NA);
+                {
+                    const uint16_t sec = K5OS_APRS_GetBeaconMenuSec((uint8_t)gSubMenuSelection);
+                    if (sec == 0u) {
+                        strcpy(String, gSubMenu_OFF_ON[0]);
+                    } else {
+                        sprintf(String, "%us", (unsigned int)sec);
+                    }
+                }
             #endif
             break;
 
@@ -1010,11 +1024,12 @@ void UI_DisplayMenu(void)
 
         case MENU_VOL:
 #ifdef ENABLE_FEAT_F4HWN
-            sprintf(String, "%s %s\n%s P%u\nZ:%s",
+            sprintf(String, "%s\n%s\n%s P%u\nB:%us Z:%s",
                 AUTHOR_STRING,
                 VERSION_STRING,
                 gK5OS_CodeplugValid ? "CP:OK" : "CP:NO",
                 (unsigned int)(gK5OS_AprsPresetIdx + 1u),
+                (unsigned int)K5OS_APRS_GetBeaconCountdown(),
                 K5OS_Zones_GetActiveName()
             );
 #else

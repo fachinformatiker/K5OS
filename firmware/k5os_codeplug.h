@@ -23,6 +23,8 @@
 #define K5OS_APRS_PRESET_OFFSET 0x17E0u
 #define K5OS_APRS_PRESET_COUNT  3u
 #define K5OS_APRS_PRESET_SIZE   32u
+#define K5OS_APRS_FREQS_OFFSET  0x1840u
+#define K5OS_APRS_FREQ_COUNT    8u
 #define K5OS_CAL_START          0x1E00u
 
 #define K5OS_SCHEMA_VERSION     1u
@@ -79,6 +81,9 @@ typedef struct __attribute__((packed)) {
     uint8_t  reserved[4];
 } K5OS_Channel_t;
 
+#define K5OS_APRS_FLAG_ENABLED      0x01u
+#define K5OS_APRS_FLAG_FREQ_GUARD   0x02u
+
 typedef struct __attribute__((packed)) {
     char     callsign[7];
     uint8_t  ssid;
@@ -107,6 +112,7 @@ bool     K5OS_Codeplug_ReadZone(uint8_t zone_idx, K5OS_Zone_t *out);
 bool     K5OS_Codeplug_ReadChannel(uint8_t ch_idx, K5OS_Channel_t *out);
 bool     K5OS_Codeplug_ReadAprsConfig(K5OS_APRS_Config_t *out);
 bool     K5OS_Codeplug_ReadAprsPreset(uint8_t idx, char out[32]);
+bool     K5OS_Codeplug_IsAprsFreqAllowed(uint32_t freq_10hz);
 bool     K5OS_Codeplug_BitmapHas(const uint8_t bitmap[20], uint8_t ch_idx);
 
 #endif /* K5OS_CODEPLUG_H */

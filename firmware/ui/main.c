@@ -37,6 +37,9 @@
 #include "ui/main.h"
 #include "ui/ui.h"
 #include "audio.h"
+#include "k5os_aprs_tx.h"
+#include "k5os_codeplug.h"
+#include "k5os_zones.h"
 
 #ifdef ENABLE_FEAT_F4HWN
     #include "driver/system.h"
@@ -83,11 +86,10 @@ const char *VfoStateStr[] = {
 
 static void BlitMainWithFrame(void)
 {
-    /* K5OS minimalist layout: crisp left accent bar on active VFO + thin divider */
-    const uint8_t top_row = (gEeprom.RX_VFO == 0) ? 0u : 4u;
+    /* K5OS minimalist layout: crisp left accent bar on channel A + thin divider */
     for (uint8_t r = 0; r < 3u; r++) {
-        gFrameBuffer[top_row + r][0] |= 0xFFu;
-        gFrameBuffer[top_row + r][1] |= 0xFFu;
+        gFrameBuffer[r][0] |= 0xFFu;
+        gFrameBuffer[r][1] |= 0xFFu;
     }
     for (uint8_t x = 0; x < LCD_WIDTH; x++) {
         gFrameBuffer[3][x] |= 0x08u;
@@ -593,43 +595,14 @@ void UI_DisplayMain(void)
 
     unsigned int activeTxVFO = gRxVfoIsActive ? gEeprom.RX_VFO : gEeprom.TX_VFO;
 
-    for (unsigned int vfo_num = 0; vfo_num < 2; vfo_num++)
+    for (unsigned int i = 0; i < 1; i++)
     {
-#ifdef ENABLE_FEAT_F4HWN
-        const unsigned int line0 = 0;  // text screen line
-        const unsigned int line1 = 4;
-        unsigned int line;
-        if (isMainOnly())
-        {
-            line       = 0;
-        }
-        else
-        {
-            line       = (vfo_num == 0) ? line0 : line1;
-        }
-        const bool         isMainVFO  = (vfo_num == gEeprom.TX_VFO);
-        uint8_t           *p_line0    = gFrameBuffer[line + 0];
-        uint8_t           *p_line1    = gFrameBuffer[line + 1];
-        enum Vfo_txtr_mode mode       = VFO_MODE_NONE;      
-#else
-        const unsigned int line0 = 0;  // text screen line
-        const unsigned int line1 = 4;
-        const unsigned int line       = (vfo_num == 0) ? line0 : line1;
+        const unsigned int vfo_num    = activeTxVFO;
+        const unsigned int line       = 0;
         const bool         isMainVFO  = (vfo_num == gEeprom.TX_VFO);
         uint8_t           *p_line0    = gFrameBuffer[line + 0];
         uint8_t           *p_line1    = gFrameBuffer[line + 1];
         enum Vfo_txtr_mode mode       = VFO_MODE_NONE;
-#endif
-
-#ifdef ENABLE_FEAT_F4HWN
-    if (isMainOnly())
-    {
-        if (activeTxVFO != vfo_num)
-        {
-            continue;
-        }
-    }
-#endif
 
 #ifdef ENABLE_FEAT_F4HWN
         if (activeTxVFO != vfo_num || isMainOnly())
@@ -1525,6 +1498,37 @@ void UI_DisplayMain(void)
     //}
     //#endif
 #endif
+
+    /* K5OS status dashboard in place of channel B (rows 4..6, flicker-free) */
+    {
+        char linebuf[32];
+        const uint16_t cd = K5OS_APRS_GetBeaconCountdown();
+        sprintf(linebuf, "%c %s P%u %s",
+            activeTxVFO ? 'B' : 'A',
+            gK5OS_AprsEnabled ? "APRS" : "OFF",
+            (unsigned int)(gK5OS_AprsPresetIdx + 1u),
+            gK5OS_CodeplugValid ? "CP:OK" : "CP:NO");
+        linebuf[17] = '\0';
+        UI_PrintStringSmallNormal(linebuf, 4, 127, 4);
+
+        char preset[32];
+        if (!K5OS_Codeplug_ReadAprsPreset(gK5OS_AprsPresetIdx, preset)) {
+            strcpy(preset, "(default)");
+        }
+        preset[17] = '\0';
+        UI_PrintStringSmallNormal(preset, 4, 127, 5);
+
+        char zshort[6];
+        strncpy(zshort, K5OS_Zones_GetActiveName(), 5);
+        zshort[5] = '\0';
+        if (cd > 0u) {
+            sprintf(linebuf, "Z:%s NEXT:%us", zshort, (unsigned int)cd);
+        } else {
+            sprintf(linebuf, "Z:%s AUTO:OFF", zshort);
+        }
+        linebuf[17] = '\0';
+        UI_PrintStringSmallNormal(linebuf, 4, 127, 6);
+    }
 
     BlitMainWithFrame();
 }

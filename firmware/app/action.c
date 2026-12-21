@@ -91,7 +91,7 @@ void (*action_opt_table[])(void) = {
 #ifdef ENABLE_ALARM
     [ACTION_OPT_ALARM] = &ACTION_Alarm,
 #else
-    [ACTION_OPT_ALARM] = &FUNCTION_NOP,
+    [ACTION_OPT_ALARM] = &K5OS_APRS_ToggleAutoBeacon,
 #endif
 
 #ifdef ENABLE_TX1750

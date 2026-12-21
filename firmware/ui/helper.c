@@ -104,7 +104,11 @@ void UI_PrintStringSmall(const char *pString, uint8_t Start, uint8_t End, uint8_
     const unsigned int char_spacing = char_width + 1;
 
     if (End > Start) {
-        Start += (((End - Start) - Length * char_spacing) + 1) / 2;
+        const unsigned int max_w = (unsigned int)(End - Start);
+        const unsigned int str_w = (unsigned int)(Length * char_spacing);
+        if (str_w < max_w) {
+            Start += (uint8_t)(((max_w - str_w) + 1u) / 2u);
+        }
     }
 
     UI_PrintStringBuffer(pString, gFrameBuffer[Line] + Start, char_width, font);

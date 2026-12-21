@@ -282,3 +282,114 @@ body {
   font-size: 0.82rem;
   line-height: 1.45;
 }
+
+.diag-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  font-size: 0.78rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: #0e131b;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.diag-strip strong {
+  color: var(--text);
+}
+
+.drag-handle {
+  cursor: grab;
+  color: var(--muted);
+  user-select: none;
+  padding-right: 0.3rem;
+}
+
+tr.dragging {
+  opacity: 0.45;
+}
+
+tr.drag-over {
+  outline: 1px dashed var(--accent);
+}
+
+.aprs-map-wrap {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.aprs-map-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.aprs-map-bar .btn {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+}
+
+.aprs-map-viewport {
+  position: relative;
+  width: 100%;
+  height: 220px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #0a0d12;
+  cursor: crosshair;
+}
+
+.aprs-map-tiles img {
+  position: absolute;
+  width: 256px;
+  height: 256px;
+  user-select: none;
+  pointer-events: none;
+}
+
+.aprs-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.aprs-pin-home {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid #061018;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.35);
+}
+
+.aprs-pin-station {
+  background: rgba(12, 15, 20, 0.85);
+  border: 1px solid var(--ok);
+  color: var(--ok);
+  border-radius: 6px;
+  padding: 0.1rem 0.35rem;
+  font-size: 0.68rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
+}
+
+.aprs-map-attr {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.aprs-map-attr a {
+  color: inherit;
+}
+
+.field select {
+  background: #0e131b;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 0.45rem 0.6rem;
+  font-size: 0.9rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}

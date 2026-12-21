@@ -438,6 +438,10 @@ void SETTINGS_InitEEPROM(void)
         /* Restore sane UI/key defaults because legacy 0x0E70..0x0F47 holds K5OS channels */
         gEeprom.VFO_OPEN                  = true;
         gEeprom.KEY_LOCK                  = false;
+        gEeprom.AUTO_KEYPAD_LOCK          = false;
+        gEeprom.KEY_LOCK_PTT              = false;
+        gSetting_set_lck                  = false;
+        gKeyLockCountdown                 = 0;
         gEeprom.BEEP_CONTROL              = true;
         gEeprom.RX_VFO                    = 0;
         gEeprom.TX_VFO                    = 0;

@@ -33,12 +33,17 @@ bool K5OS_APRS_SendPositionBeacon(
  */
 void K5OS_APRS_TriggerBeacon(void);
 void K5OS_APRS_CyclePreset(void);
+void K5OS_APRS_ToggleAutoBeacon(void);
 
 /**
  * Call once per second from the main loop/scheduler to handle smart
  * auto-beaconing using beacon_sec from K5OS_APRS_Config_t.
  */
 void K5OS_APRS_AutoBeaconTick1s(bool channel_busy);
+uint16_t K5OS_APRS_GetBeaconCountdown(void);
+uint8_t  K5OS_APRS_GetBeaconMenuIdx(void);
+void     K5OS_APRS_SetBeaconMenuIdx(uint8_t idx);
+uint16_t K5OS_APRS_GetBeaconMenuSec(uint8_t idx);
 
 /**
  * Feed one incoming UART byte to the KISS TNC decoder.

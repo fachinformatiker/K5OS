@@ -13,6 +13,7 @@
 #include "k5os_kiss.h"
 #include "misc.h"
 #include "radio.h"
+#include "settings.h"
 #include "ui/helper.h"
 
 /* Precomputed BK4819 REG_71 values via (((freq * 1353245u) + (1u << 16)) >> 17) */
@@ -122,6 +123,56 @@ static void aprs_tx_end(void)
     RADIO_SetupRegisters(true);
 }
 
+static uint16_t s_beacon_countdown = 0;
+static uint8_t  s_beacon_menu_idx = 0xFFu; /* 0xFF = follow codeplug beacon_sec */
+static const uint16_t kBeaconMenuOpts[6] = { 0u, 30u, 60u, 120u, 300u, 600u };
+
+uint16_t K5OS_APRS_GetBeaconMenuSec(uint8_t idx)
+{
+    return (idx < 6u) ? kBeaconMenuOpts[idx] : 0u;
+}
+
+static uint16_t get_effective_beacon_sec(void)
+{
+    if (s_beacon_menu_idx < 6u) {
+        return kBeaconMenuOpts[s_beacon_menu_idx];
+    }
+    K5OS_APRS_Config_t cfg;
+    return K5OS_Codeplug_ReadAprsConfig(&cfg) ? cfg.beacon_sec : 0u;
+}
+
+uint8_t K5OS_APRS_GetBeaconMenuIdx(void)
+{
+    if (s_beacon_menu_idx < 6u) {
+        return s_beacon_menu_idx;
+    }
+    const uint16_t sec = get_effective_beacon_sec();
+    for (uint8_t i = 0; i < 6u; i++) {
+        if (kBeaconMenuOpts[i] == sec) {
+            return i;
+        }
+    }
+    return 0u;
+}
+
+void K5OS_APRS_SetBeaconMenuIdx(uint8_t idx)
+{
+    if (idx >= 6u) {
+        idx = 0u;
+    }
+    s_beacon_menu_idx = idx;
+    const uint16_t sec = kBeaconMenuOpts[idx];
+    gK5OS_AutoBeaconActive = (sec > 0u);
+    s_beacon_countdown = sec;
+    gUpdateStatus = true;
+    gUpdateDisplay = true;
+}
+
+uint16_t K5OS_APRS_GetBeaconCountdown(void)
+{
+    return s_beacon_countdown;
+}
+
 void K5OS_APRS_TriggerBeacon(void)
 {
     K5OS_APRS_Config_t cfg;
@@ -131,6 +182,16 @@ void K5OS_APRS_TriggerBeacon(void)
     if (!K5OS_Codeplug_ReadAprsConfig(&cfg) || cfg.callsign[0] == '\0') {
         return;
     }
+
+    if ((cfg.flags & K5OS_APRS_FLAG_FREQ_GUARD) && gTxVfo && gTxVfo->pTX &&
+        !K5OS_Codeplug_IsAprsFreqAllowed(gTxVfo->pTX->Frequency)) {
+        aprs_show_banner("APRS GUARD", "NON-APRS FREQ");
+        SYSTEM_DelayMs(900);
+        gUpdateDisplay = true;
+        return;
+    }
+
+    s_beacon_countdown = get_effective_beacon_sec();
 
     K5OS_AX25_Addr_t src = { {0}, cfg.ssid };
     memcpy(src.call, cfg.callsign, 6);
@@ -187,32 +248,62 @@ void K5OS_APRS_CyclePreset(void)
     gUpdateDisplay = true;
 }
 
+void K5OS_APRS_ToggleAutoBeacon(void)
+{
+    gK5OS_AutoBeaconActive = !gK5OS_AutoBeaconActive;
+    gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+
+    const char *state = "OFF";
+    if (gK5OS_AutoBeaconActive) {
+        const uint16_t sec = get_effective_beacon_sec();
+        if (sec > 0u) {
+            s_beacon_countdown = sec;
+            state = "ON";
+        } else {
+            s_beacon_countdown = 0u;
+            state = "NO INTERVAL";
+        }
+    } else {
+        s_beacon_countdown = 0u;
+    }
+
+    aprs_show_banner("AUTO BEACON", state);
+    SYSTEM_DelayMs(900);
+    gUpdateStatus = true;
+    gUpdateDisplay = true;
+}
+
 void K5OS_APRS_AutoBeaconTick1s(bool channel_busy)
 {
-    static uint16_t s_elapsed = 0;
-
     if (!gK5OS_AprsEnabled || !gK5OS_AutoBeaconActive) {
-        s_elapsed = 0;
+        s_beacon_countdown = 0;
         return;
     }
 
-    K5OS_APRS_Config_t cfg;
-    if (!K5OS_Codeplug_ReadAprsConfig(&cfg) || cfg.beacon_sec == 0u) {
-        s_elapsed = 0;
+    const uint16_t sec = get_effective_beacon_sec();
+    if (sec == 0u) {
+        s_beacon_countdown = 0;
         return;
     }
 
-    if (s_elapsed < cfg.beacon_sec) {
-        s_elapsed++;
+    if (s_beacon_countdown == 0u) {
+        s_beacon_countdown = sec;
+        gUpdateDisplay = true;
+        return;
+    }
+
+    if (s_beacon_countdown > 1u) {
+        s_beacon_countdown--;
+        gUpdateDisplay = true;
         return;
     }
 
     /* Defer transmission if the channel is currently busy (carrier sense) */
     if (channel_busy) {
+        s_beacon_countdown = 1u;
         return;
     }
 
-    s_elapsed = 0;
     K5OS_APRS_TriggerBeacon();
 }
 
