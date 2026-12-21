@@ -15,7 +15,8 @@ All multi-byte integers are **little-endian**.
 | **Memory Channels** | `0x03A0` | `0x179F` | 5,120 B | 160 × 32 B channel records |
 | **APRS Config** | `0x17A0` | `0x17DF` | 64 B | Callsign, SSID, path, beacon coords, comment |
 | **APRS Presets** | `0x17E0` | `0x183F` | 96 B | 3 × 32 B short comment/status presets |
-| **Reserved** | `0x1840` | `0x1DFF` | 1,472 B | Future expansion (VFO state, scope presets) |
+| **Allowed APRS Freqs** | `0x1840` | `0x185F` | 32 B | 8 × `u32` LE TX frequencies in 10 Hz units (`0` = unused) |
+| **Reserved** | `0x1860` | `0x1DFF` | 1,440 B | Future expansion (VFO state, scope presets) |
 | **Calibration Sectors** | `0x1E00` | `0x1FFF` | 512 B | **Factory read-only** — never overwritten by K5OS |
 
 ## Struct Layouts
@@ -74,8 +75,11 @@ All multi-byte integers are **little-endian**.
 | `0x18` | 1 | `char` | `sym_table` | APRS symbol table (`'/'` or `'\\'`) |
 | `0x19` | 1 | `char` | `sym_code` | APRS symbol code (e.g., `'>'`, `'['`) |
 | `0x1A` | 2 | `u16` | `beacon_sec` | Auto-beacon interval in seconds (`0` = manual) |
-| `0x1C` | 1 | `u8` | `flags` | Bit 0: enabled |
+| `0x1C` | 1 | `u8` | `flags` | Bit 0: enabled; bit 1: TX frequency guard |
 | `0x1D` | 35 | `char[35]` | `comment` | Beacon comment, NUL-terminated |
+
+### Allowed APRS Frequencies (`0x1840`, 32 B)
+Up to 8 little-endian `u32` frequencies in 10 Hz units (e.g., `14480000` = `144.800 MHz`). When all entries are `0`, the firmware falls back to the built-in defaults (`144.800`, `144.390`, `145.175`, `144.660`, `432.500`, `433.800 MHz`).
 
 ## Protected Calibration Sectors (`0x1E00`–`0x1FFF`)
 - `0x1EC0`–`0x1ECF`: RSSI calibration tables
@@ -83,4 +87,4 @@ All multi-byte integers are **little-endian**.
 - `0x1F50`–`0x1F7F`: VOX thresholds
 - `0x1F88`–`0x1F8F`: XTAL frequency trim, volume/DAC gain
 
-The **Companion App** must always read and store a verified **Calibration Backup** before offering any write operation.
+The **Companion App** requires a verified **Calibration Backup** before DFU firmware flashes or writing to non-K5OS firmware; when connected to **K5OS**, codeplug writes are allowed immediately since `0x1E00–0x1FFF` is always hard-protected.
