@@ -1,10 +1,10 @@
 # K5OS
 
-**K5OS v1.2** is a custom firmware and browser-based Web Serial **Companion App** for the stock Quansheng **UV-K5 V1** (`DP32G030`, bootloader `2.00.06`), forked from **F4HWN Base** (`armel/uv-k5-firmware-custom`, Apache-2.0).
+**K5OS v1.3** is a custom firmware and browser-based Web Serial **Companion App** for the stock Quansheng **UV-K5 V1** (`DP32G030`, bootloader `2.00.06`), forked from **F4HWN Base** (`armel/uv-k5-firmware-custom`, Apache-2.0).
 
 **Web Companion:** [https://fachinformatiker.github.io/K5OS/](https://fachinformatiker.github.io/K5OS/) (Chrome / Edge / Chromium)
 
-Inspired by Ferrite on the Radtel RT-950 Pro, **K5OS** pairs a **crystal-locked Bell 202 APRS TX stack**, **Foxhunt (CW) beacon mode (`F + 0`)**, **CRC-32-protected custom Codeplug v1** (no legacy `< 0x1E00` EEPROM reads/writes when `CP:OK`), a **single-VFO (A/B) main screen with live APRS/Fox dashboard**, **Spectrum / band scope**, **boot-time calibration sanity check**, and **hard EEPROM write-protection** with a zero-install Web Serial **Companion App**.
+Inspired by Ferrite, `fanlessfan/UV-K5-APRS`, and `moritxius-matsuda/mallu-firmware`, **K5OS** pairs a **crystal-locked Bell 202 APRS TX stack**, **BK4819 raw bit-pipe APRS RX + 8-slot inbox (`F + 4`)**, **POCSAG 1200 pager TX (`F + 7`)**, **Foxhunt (CW) beacon mode (`F + 0`)**, **CRC-32-protected custom Codeplug v1** (no legacy `< 0x1E00` EEPROM reads/writes when `CP:OK`), a **framed single-VFO (A/B) main screen with live APRS/Fox dashboard**, **Spectrum / band scope**, **boot-time calibration sanity check**, and **hard EEPROM write-protection** with a zero-install Web Serial **Companion App**.
 
 ## Screenshots
 | Boot Splash | Main Screen (APRS) |
@@ -15,11 +15,11 @@ Inspired by Ferrite on the Radtel RT-950 Pro, **K5OS** pairs a **crystal-locked 
 | :---: | :---: |
 | ![K5OS Main Screen Fox Mode](docs/screenshots/k5os-main-fox.png) | ![K5OS Menu SysInf](docs/screenshots/k5os-menu-sysinf.png) |
 
-## What's New in v1.2
-- **Foxhunt CW Beacon Mode (`F + 0`)** — transmits 800 Hz FM CW (`A–Z`, `0–9`, `/`, `-`, space) with configurable **CW text**, **repeat interval**, and **WPM** in the Web Companion (`0x1860–0x187F`, default `"MOE"`, `30s`, `15 WPM`). Live **`FOX:<N>s`** countdown appears on row 6 when armed.
-- **On-radio Fox controls & safety** — **`Menu → FoxRep`** (`10s–300s`) and **`Menu → FoxWpm`** (`10–25 WPM`) persist to EEPROM; Fox Mode auto-stops when switching **MR ↔ VFO**, **A ↔ B**, changing **bands**, or typing a new VFO frequency.
-- **Full K5OS EEPROM migration** — skips legacy `0x0E40–0x0F5F` reads when `CP:OK`, keeps VFO fast in RAM (no I²C lag), forces compact single-VFO layout above the APRS/Fox dashboard, and adds **custom Welcome Banner** (`0x18C0–0x18DF`) editing in the Web Companion.
-- **4+ KB flash reclaimed** — stripped legacy freq/tone copy scanner (`F+4`), unused KISS-over-UART TX, 24 dead menu entries, and optional flags (`ENABLE_FLASHLIGHT=0`, `ENABLE_WIDE_RX=0`, `ENABLE_RSSI_BAR=0`, `ENABLE_AM_FIX=0`, `ENABLE_FEAT_F4HWN_SLEEP=0`). **Spectrum, APRS TX, Fox Mode, Zones, AM/FM/USB RX, and core Menu remain intact.**
+## What's New in v1.3
+- **APRS RX modem & 8-slot inbox (`F + 4`)** — proven BK4819 raw bit-pipe setup (`REG_5A=0xFEFE`, `REG_5C=0xAA30`, stock `REG_0C`/`REG_02` IRQ sequence, inactivity tail drain) with software NRZI/HDLC/FCS decoder (`EXIT` or `*` to leave).
+- **POCSAG 1200 pager TX (`F + 7`)** — BCH(31,21) + even parity encoder with crystal-locked 1200 bps preamble/sync/batch TX (sends test alphanumeric page `"K5OS TEST"`, RIC `123456`).
+- **APRS channel auto-routing** — when beaconing from a non-APRS frequency, automatically tunes to any programmed channel containing `"APRS"` in its name, transmits, and restores your original frequency.
+- **Modern framed UI** — crisp rounded border card around the active VFO and an inverted **`A`/`B`** pill badge on the APRS/Fox dashboard (flicker-free light theme).
 
 ## Docs
 - [GLOSSARY.md](GLOSSARY.md) — shared project vocabulary
@@ -30,15 +30,18 @@ Inspired by Ferrite on the Radtel RT-950 Pro, **K5OS** pairs a **crystal-locked 
 | Key | Action |
 | --- | --- |
 | **F + 0** | Toggle **Foxhunt CW Beacon** ON/OFF |
+| **F + 4** | Open **APRS RX Inbox** & listen (`EXIT` / `*` to leave) |
+| **F + 5** | Open **Spectrum / Band Scope** |
+| **F + 7** | Send **POCSAG 1200** test page (`"K5OS TEST"`, RIC `123456`) |
 | **A/B** | Switch active VFO (**A** / **B**); stops Fox Mode if running |
 | **Side Key 1 (short)** | Monitor |
-| **Side Key 1 (long)** | Transmit **APRS** Bell 202 position beacon |
+| **Side Key 1 (long)** | Transmit **APRS** Bell 202 position beacon (auto-routes to `APRS` ch) |
 | **Side Key 2 (short)** | Cycle **APRS** comment preset (`P1`..`P3`) |
 | **Side Key 2 (long)** | Cycle active **Zone** (updates status bar & dashboard) |
 | **Menu → AprsB** | Set auto-beacon interval (`OFF`, `30s`, `60s`, `120s`, `300s`, `600s`) |
 | **Menu → FoxRep** | Set Fox CW repeat interval (`10s`, `15s`, `30s`, `60s`, `120s`, `300s`) |
 | **Menu → FoxWpm** | Set Fox CW speed (`10`, `12`, `15`, `18`, `20`, `25` WPM) |
-| **Menu → SysInf** | Compact 4-line view: `K5OS` / `v1.2` / `CP:OK P1` / `B:<N>s Z:<zone>` |
+| **Menu → SysInf** | Compact 4-line view: `K5OS` / `v1.3` / `CP:OK P1` / `B:<N>s Z:<zone>` |
 
 ## Building Firmware
 Requires `arm-none-eabi-gcc` (with newlib, e.g. `brew install --cask gcc-arm-embedded`), `make`, and `python3` (no `crcmod` needed — `fw-pack.py` uses stdlib CRC-16/XMODEM).

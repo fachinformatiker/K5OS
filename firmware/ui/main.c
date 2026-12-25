@@ -86,12 +86,15 @@ const char *VfoStateStr[] = {
 
 static void BlitMainWithFrame(void)
 {
-    /* K5OS minimalist layout: crisp left accent bar on channel A + thin divider */
+    /* K5OS v1.3 mallu-inspired light card frame (flicker-free) */
     for (uint8_t r = 0; r < 3u; r++) {
         gFrameBuffer[r][0] |= 0xFFu;
         gFrameBuffer[r][1] |= 0xFFu;
+        gFrameBuffer[r][LCD_WIDTH - 1u] |= 0xFFu;
     }
     for (uint8_t x = 0; x < LCD_WIDTH; x++) {
+        gFrameBuffer[0][x] |= 0x01u;
+        gFrameBuffer[2][x] |= 0x80u;
         gFrameBuffer[3][x] |= 0x08u;
     }
     ST7565_BlitFullScreen();
@@ -1510,6 +1513,10 @@ void UI_DisplayMain(void)
             gK5OS_CodeplugValid ? "CP:OK" : "CP:NO");
         linebuf[17] = '\0';
         UI_PrintStringSmallNormal(linebuf, 4, 127, 4);
+        /* Crisp inverted A/B pill badge (small, flicker-free) */
+        for (uint8_t px = 4u; px < 19u; px++) {
+            gFrameBuffer[4][px] ^= 0x7Fu;
+        }
 
         char preset[32];
         if (!K5OS_Codeplug_ReadAprsPreset(gK5OS_AprsPresetIdx, preset)) {

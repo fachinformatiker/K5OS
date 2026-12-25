@@ -40,7 +40,9 @@
 #include "driver/bk4819.h"
 #include "dtmf.h"
 #include "frequencies.h"
+#include "k5os_aprs_rx.h"
 #include "k5os_aprs_tx.h"
+#include "k5os_pocsag.h"
 #include "misc.h"
 #include "radio.h"
 #include "settings.h"
@@ -217,8 +219,7 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
         case KEY_4:
             gWasFKeyPressed = false;
             gUpdateStatus   = true;
-            if (beep)
-                gBeepToPlay = BEEP_500HZ_60MS_DOUBLE_BEEP_OPTIONAL;
+            K5OS_APRS_RX_ShowInbox();
             break;
 
         case KEY_5:
@@ -251,11 +252,9 @@ static void processFKeyFunction(const KEY_Code_t Key, const bool beep)
             break;
 
         case KEY_7:
-#ifdef ENABLE_VOX
-            ACTION_Vox();
-//#else
-//          toggle_chan_scanlist();
-#endif
+            gWasFKeyPressed = false;
+            gUpdateStatus   = true;
+            K5OS_POCSAG_SendText(123456u, "K5OS TEST");
             break;
 
         case KEY_8:

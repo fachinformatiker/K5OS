@@ -186,20 +186,43 @@ uint16_t K5OS_APRS_GetBeaconCountdown(void)
     return s_beacon_countdown;
 }
 
+static uint32_t find_aprs_channel_freq(void)
+{
+    for (uint8_t i = 0; i < K5OS_CHANNEL_COUNT; i++) {
+        K5OS_Channel_t ch;
+        if (!K5OS_Codeplug_ReadChannel(i, &ch)) continue;
+        /* Case-insensitive substring search for "APRS" in channel name */
+        for (uint8_t p = 0; p + 4u <= 12u && ch.name[p] != '\0'; p++) {
+            const char c0 = (char)(ch.name[p] & ~0x20);
+            const char c1 = (char)(ch.name[p + 1u] & ~0x20);
+            const char c2 = (char)(ch.name[p + 2u] & ~0x20);
+            const char c3 = (char)(ch.name[p + 3u] & ~0x20);
+            if (c0 == 'A' && c1 == 'P' && c2 == 'R' && c3 == 'S') {
+                return ch.rx_freq_10hz + (uint32_t)ch.tx_offset_10hz;
+            }
+        }
+    }
+    return 0u;
+}
+
 void K5OS_APRS_TriggerBeacon(void)
 {
     K5OS_APRS_Config_t cfg;
-    if (!K5OS_Codeplug_HasValidHeader()) {
+    if (!gK5OS_CodeplugValid) {
         return;
     }
     if (!K5OS_Codeplug_ReadAprsConfig(&cfg) || cfg.callsign[0] == '\0') {
         return;
     }
 
-    if ((cfg.flags & K5OS_APRS_FLAG_FREQ_GUARD) && gTxVfo && gTxVfo->pTX &&
-        !K5OS_Codeplug_IsAprsFreqAllowed(gTxVfo->pTX->Frequency)) {
-        aprs_show_banner_hold("APRS GUARD", "NON-APRS FREQ");
-        return;
+    uint32_t orig_freq = (gTxVfo && gTxVfo->pTX) ? gTxVfo->pTX->Frequency : 0u;
+    uint32_t route_freq = 0u;
+    if (orig_freq != 0u && !K5OS_Codeplug_IsAprsFreqAllowed(orig_freq)) {
+        route_freq = find_aprs_channel_freq();
+        if (route_freq == 0u && (cfg.flags & K5OS_APRS_FLAG_FREQ_GUARD)) {
+            aprs_show_banner_hold("APRS GUARD", "NON-APRS FREQ");
+            return;
+        }
     }
 
     s_beacon_countdown = get_effective_beacon_sec();
@@ -222,6 +245,10 @@ void K5OS_APRS_TriggerBeacon(void)
 
     aprs_show_banner("TX APRS", comment);
     aprs_tx_begin();
+    if (route_freq != 0u) {
+        BK4819_SetFrequency(route_freq);
+        BK4819_PickRXFilterPathBasedOnFrequency(route_freq);
+    }
 
     K5OS_APRS_SendPositionBeacon(
         &src,

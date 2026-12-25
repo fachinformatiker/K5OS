@@ -183,8 +183,10 @@ OBJS += functions.o
 OBJS += helper/battery.o
 OBJS += helper/boot.o
 OBJS += k5os_aprs.o
+OBJS += k5os_aprs_rx.o
 OBJS += k5os_aprs_tx.o
 OBJS += k5os_codeplug.o
+OBJS += k5os_pocsag.o
 OBJS += k5os_zones.o
 OBJS += misc.o
 OBJS += radio.o
@@ -252,7 +254,7 @@ ifeq ($(ENABLE_FEAT_F4HWN),1)
 	EDITION_STRING ?= Custom
 
 	AUTHOR_STRING ?= K5OS
-	VERSION_STRING ?= v1.2
+	VERSION_STRING ?= v1.3
 
 	SQL_TONE ?= 550 # For SA818, use 600 and python3 sa818.py --port /dev/ttyS2 radio --frequency 434.975 --ctcss 71.9 --tail Open
 else
