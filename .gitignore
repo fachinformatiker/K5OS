@@ -11,8 +11,8 @@ companion/node_modules/
 companion/dist/
 
 # Firmware build artifacts
-firmware/*.o
-firmware/*.d
+firmware/**/*.o
+firmware/**/*.d
 firmware/k5os
 firmware/k5os.bin
 firmware/k5os.packed.bin

@@ -18,7 +18,6 @@
 #include <string.h>
 
 #include "driver/eeprom.h"
-#include "k5os_codeplug.h"
 #include "driver/i2c.h"
 #include "driver/system.h"
 
@@ -43,10 +42,6 @@ void EEPROM_ReadBuffer(uint16_t Address, void *pBuffer, uint8_t Size)
 void EEPROM_WriteBuffer(uint16_t Address, const void *pBuffer)
 {
     if (pBuffer == NULL || Address >= 0x2000)
-        return;
-
-    /* Protect K5OS Codeplug v1 (0x0000..0x1DFF) from legacy F4HWN writes */
-    if (gK5OS_CodeplugValid && !gK5OS_AllowCodeplugWrite && Address < K5OS_CAL_START)
         return;
 
 

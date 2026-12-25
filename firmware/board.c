@@ -1,64 +1,20 @@
-/* Copyright 2023 Dual Tachyon
- * https://github.com/DualTachyon
+/* Board setup: pins, backlight, display
  *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- *     Unless required by applicable law or agreed to in writing, software
- *     distributed under the License is distributed on an "AS IS" BASIS,
- *     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *     See the License for the specific language governing permissions and
- *     limitations under the License.
+ * Pin setup taken from the UV-K5 open firmware (DualTachyon, Apache 2.0).
  */
 
-#include <string.h>
-
-#ifdef ENABLE_FMRADIO
-    #include "app/fm.h"
-#endif
 #include "board.h"
 #include "bsp/dp32g030/gpio.h"
 #include "bsp/dp32g030/portcon.h"
+#include "bsp/dp32g030/pwmplus.h"
 #include "bsp/dp32g030/saradc.h"
 #include "bsp/dp32g030/syscon.h"
 #include "driver/adc.h"
-#include "driver/backlight.h"
-#ifdef ENABLE_FMRADIO
-    #include "driver/bk1080.h"
-#endif
-
-#include "driver/crc.h"
-#include "driver/eeprom.h"
-#include "driver/flash.h"
 #include "driver/gpio.h"
-#include "driver/system.h"
 #include "driver/st7565.h"
-#include "frequencies.h"
-#include "helper/battery.h"
-#include "misc.h"
-#include "settings.h"
-#if defined(ENABLE_OVERLAY)
-    #include "sram-overlay.h"
-#endif
 
-#if defined(ENABLE_OVERLAY)
-    void BOARD_FLASH_Init(void)
-    {
-        FLASH_Init(FLASH_READ_MODE_1_CYCLE);
-        FLASH_ConfigureTrimValues();
-        SYSTEM_ConfigureClocks();
-
-        overlay_FLASH_MainClock       = 48000000;
-        overlay_FLASH_ClockMultiplier = 48;
-
-        FLASH_Init(FLASH_READ_MODE_2_CYCLE);
-    }
-#endif
-
-void BOARD_GPIO_Init(void)
+// ---- copied unchanged from the open firmware ----
+static void GpioInit(void)
 {
     GPIOA->DIR |= 0
         // A7 = UART1 TX default as OUTPUT from bootloader!
@@ -108,12 +64,11 @@ void BOARD_GPIO_Init(void)
         | GPIO_DIR_5_MASK // INPUT
         );
 
-    #if defined(ENABLE_FMRADIO)
-        GPIO_SetBit(&GPIOB->DATA, GPIOB_PIN_BK1080);
-    #endif
+    // FM broadcast chip (BK1080) off: high = disabled
+    GPIO_SetBit(&GPIOB->DATA, GPIOB_PIN_BK1080);
 }
 
-void BOARD_PORTCON_Init(void)
+static void PortconInit(void)
 {
     // PORT A pin selection
 
@@ -453,8 +408,10 @@ void BOARD_PORTCON_Init(void)
         | PORTCON_PORTC_OD_C5_BITS_ENABLE
         ;
 }
+// ---- end of copy ----
 
-void BOARD_ADC_Init(void)
+// battery voltage measurement (open firmware: BOARD_ADC_Init)
+static void AdcInit(void)
 {
     ADC_Config_t Config;
 
@@ -479,27 +436,56 @@ void BOARD_ADC_Init(void)
     ADC_SoftReset();
 }
 
-void BOARD_ADC_GetBatteryInfo(uint16_t *pVoltage, uint16_t *pCurrent)
+uint16_t BOARD_BatteryRaw(void)
 {
     ADC_Start();
     while (!ADC_CheckEndOfConversion(ADC_CH9)) {}
-    *pVoltage = ADC_GetValue(ADC_CH4);
-    *pCurrent = ADC_GetValue(ADC_CH9);
+    return ADC_GetValue(ADC_CH4);
+}
+
+static void BacklightInit(void)
+{
+    PWM_PLUS0_CLKSRC |= ((48000000 / 1024 / 25000) << 16);
+    PWM_PLUS0_PERIOD  = 1023;
+    PORTCON_PORTB_SEL0 &= ~PORTCON_PORTB_SEL0_B6_MASK;
+    PORTCON_PORTB_SEL0 |= PORTCON_PORTB_SEL0_B6_BITS_PWMP0_CH0;
+    PWM_PLUS0_GEN = PWMPLUS_GEN_CH0_OE_BITS_ENABLE | PWMPLUS_GEN_CH0_OUTINV_BITS_ENABLE;
+    PWM_PLUS0_CFG = PWMPLUS_CFG_CNT_REP_BITS_ENABLE | PWMPLUS_CFG_COUNTER_EN_BITS_ENABLE;
+}
+
+// 0 = off ... 1023 = full
+void BOARD_Backlight(uint16_t level)
+{
+    PWM_PLUS0_CH0_COMP = level;
+}
+
+void BOARD_Speaker(bool on)
+{
+    if (on) GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_AUDIO_PATH);
+    else    GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_AUDIO_PATH);
+}
+
+void BOARD_Flashlight(bool on)
+{
+    if (on) GPIO_SetBit(&GPIOC->DATA, GPIOC_PIN_FLASHLIGHT);
+    else    GPIO_ClearBit(&GPIOC->DATA, GPIOC_PIN_FLASHLIGHT);
+}
+
+bool BOARD_PttPressed(void)
+{
+    return !GPIO_CheckBit(&GPIOC->DATA, GPIOC_PIN_PTT);
 }
 
 void BOARD_Init(void)
 {
-    BOARD_PORTCON_Init();
-    BOARD_GPIO_Init();
-    BACKLIGHT_InitHardware();
-    BOARD_ADC_Init();
+    // clocks for the blocks we use
+    SYSCON_DEV_CLK_GATE = SYSCON_DEV_CLK_GATE_GPIOA_BITS_ENABLE | SYSCON_DEV_CLK_GATE_GPIOB_BITS_ENABLE |
+                          SYSCON_DEV_CLK_GATE_GPIOC_BITS_ENABLE | SYSCON_DEV_CLK_GATE_UART1_BITS_ENABLE |
+                          SYSCON_DEV_CLK_GATE_SPI0_BITS_ENABLE  | SYSCON_DEV_CLK_GATE_SARADC_BITS_ENABLE |
+                          SYSCON_DEV_CLK_GATE_PWM_PLUS0_BITS_ENABLE;
+    PortconInit();
+    GpioInit();
+    BacklightInit();
+    AdcInit();
     ST7565_Init();
-#ifdef ENABLE_FMRADIO
-    BK1080_Init0();
-#endif
-
-#if defined(ENABLE_UART) || defined(ENABLED_AIRCOPY)
-    CRC_Init();
-#endif
-
 }

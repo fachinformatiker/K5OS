@@ -331,3 +331,11 @@ void ST7565_WriteByte(uint8_t Value)
     while ((SPI0->FIFOST & SPI_FIFOST_TFF_MASK) != SPI_FIFOST_TFF_BITS_NOT_FULL) {}
     SPI0->WDR = Value;
 }
+
+// contrast 0..63 (normal 31) and inverted display, changed while running
+void ST7565_SetLook(uint8_t contrast, bool invert)
+{
+    cmds[3] = ST7565_CMD_INVERSE_DISPLAY | (invert ? 1 : 0);
+    cmds[7] = contrast & 63;
+    ST7565_FixInterfGlitch();
+}

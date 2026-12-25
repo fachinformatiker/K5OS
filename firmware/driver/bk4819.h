@@ -110,6 +110,7 @@ void     BK4819_EnterTxMute(void);
 void     BK4819_ExitTxMute(void);
 void     BK4819_Sleep(void);
 void     BK4819_TurnsOffTones_TurnsOnRX(void);
+void     BK4819_SendRoger(uint16_t tone1_Hz, uint16_t tone2_Hz);
 #ifdef ENABLE_AIRCOPY
     void     BK4819_SetupAircopy(void);
 #endif

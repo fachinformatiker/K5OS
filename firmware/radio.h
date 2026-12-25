@@ -1,173 +1,73 @@
-/* Copyright 2023 Dual Tachyon
- * https://github.com/DualTachyon
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- *     http://www.apache.org/licenses/LICENSE-2.0
- *
- *     Unless required by applicable law or agreed to in writing, software
- *     distributed under the License is distributed on an "AS IS" BASIS,
- *     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *     See the License for the specific language governing permissions and
- *     limitations under the License.
- */
-
+/* Radio logic: one VFO = everything needed to receive and transmit on a frequency. */
 #ifndef RADIO_H
 #define RADIO_H
 
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "dcs.h"
-#include "frequencies.h"
+enum { OFFSET_OFF = 0, OFFSET_PLUS, OFFSET_MINUS };   // same numbers as in the F4HWN channel memory
+enum { POWER_LOW = 0, POWER_MID, POWER_HIGH };
+enum { BW_WIDE = 0, BW_NARROW };
+enum { MOD_FM = 0, MOD_AM };
 
-enum {
-    RADIO_CHANNEL_UP   = 0x01u,
-    RADIO_CHANNEL_DOWN = 0xFFu,
-};
+typedef struct {
+    uint32_t freq;       // RX frequency in 10 Hz units (14550000 = 145.500 MHz)
+    uint32_t offset;     // repeater shift in 10 Hz units (760000 = 7.6 MHz)
+    uint8_t  dir;        // OFFSET_OFF / OFFSET_PLUS / OFFSET_MINUS
+    uint8_t  power;      // POWER_LOW / MID / HIGH
+    uint8_t  bw  : 1;    // BW_WIDE (25 kHz) / BW_NARROW (12.5 kHz)
+    uint8_t  mod : 1;    // MOD_FM / MOD_AM (until 1.8 a byte of its own where ctcssRx is now)
+    uint8_t  step;       // index into STEPS[]
+    uint8_t  ctcssTx;    // 0 = off, 1..50 = tone CTCSS_TONES[ctcssTx - 1] sent while transmitting
+    uint8_t  ctcssRx;    // 0 = off, 1..50 = squelch opens only with CTCSS_TONES[ctcssRx - 1]
+    uint8_t  reverse;    // 1 = listen on the TX frequency and the other way round
+    uint8_t  isChannel;  // 0 = free VFO, 1 = memory channel
+    uint8_t  channel;    // 0..199 (shown as 1..200)
+    char     name[11];   // channel name, empty in VFO mode
+} Vfo_t;
 
-enum {
-    BANDWIDTH_WIDE = 0,
-    BANDWIDTH_NARROW
-};
+#define STEP_COUNT 9
+extern const uint16_t STEPS[STEP_COUNT];   // 10 Hz units
+extern const uint16_t CTCSS_TONES[50];     // 0.1 Hz units (670 = 67.0 Hz)
+#define CTCSS_TONE(c) CTCSS_TONES[(c) - 1u]   // c = Vfo_t.ctcssTx / ctcssRx, not 0
 
-enum PTT_ID_t {
-    PTT_ID_OFF = 0,    // OFF
-    PTT_ID_TX_UP,      // BEGIN OF TX
-    PTT_ID_TX_DOWN,    // END OF TX
-    PTT_ID_BOTH,       // BOTH
-    PTT_ID_APOLLO      // Apolo quindar tones
-};
-typedef enum PTT_ID_t PTT_ID_t;
+#define FREQ_MIN    1800000u   // 18 MHz
+#define FREQ_MAX  130000000u   // 1300 MHz
 
-enum VfoState_t
-{
-    VFO_STATE_NORMAL = 0,
-    VFO_STATE_BUSY,
-    VFO_STATE_BAT_LOW,
-    VFO_STATE_TX_DISABLE,
-    VFO_STATE_TIMEOUT,
-    VFO_STATE_ALARM,
-    VFO_STATE_VOLTAGE_HIGH,
-    _VFO_STATE_LAST_ELEMENT
-};
-typedef enum VfoState_t VfoState_t;
+uint32_t RADIO_RxFreq(const Vfo_t *v);
+uint32_t RADIO_TxFreq(const Vfo_t *v);
+bool     RADIO_TxAllowed(const Vfo_t *v);   // amateur bands only, FM only
 
-typedef enum {
-    MODULATION_FM,
-    MODULATION_AM,
-    MODULATION_USB,
+void RADIO_Init(void);
+void RADIO_SetupRx(const Vfo_t *v);
+void RADIO_StartTx(const Vfo_t *v, bool tone1750);
+void RADIO_StopTx(const Vfo_t *v);
+void RADIO_GreenLed(bool on);
 
-#ifdef ENABLE_BYP_RAW_DEMODULATORS
-    MODULATION_BYP,
-    MODULATION_RAW,
-#endif
+typedef struct { uint16_t rssiRaw; int16_t dBm; uint8_t noise, glitch; } RadioSignal_t;
+void RADIO_UpdateSquelch(void);              // every 10 ms while receiving
+bool RADIO_SquelchOpen(void);                // squelch of the user's level (and CTCSS RX tone)
+void RADIO_ToneIrq(uint16_t irq);            // chip interrupts: CTCSS RX tone found / lost
+bool RADIO_ChannelBusy(void);                // a real signal is on the channel (not just noise)
+const RadioSignal_t *RADIO_Signal(void);
+void RADIO_Beep(const Vfo_t *v, uint16_t hz, uint16_t ms);   // tone in the speaker
+void RADIO_Roger(uint8_t type);                                // on air, before RADIO_StopTx
 
-    MODULATION_UKNOWN
-} ModulationMode_t;
+// memory channels (same layout as CHIRP / the normal firmware)
+bool RADIO_ChannelValid(int ch);
+int  RADIO_NextChannel(int from, int dir);   // -1 = no channel stored
+bool RADIO_LoadChannel(int ch, Vfo_t *v);
+void RADIO_SaveChannel(int ch, const Vfo_t *v);   // with v->name; v NULL = delete the channel
 
-extern const char gModulationStr[MODULATION_UKNOWN][4];
+// 1.8: channel kinds by the start of the name: "GW DB0ABC" (gateway DB0ABC), "PKT ...", "APRS", "RPT ..."
+int  RADIO_FindKind(const char *kind, int after, char *call);   // next such channel after "after", -1 = none;
+                                                                // call = word after the kind (if there is one)
+bool RADIO_Visit(int ch, uint16_t hold);   // tune to a channel for a while (ticks), true = switched; ch -1 = only the time
+void RADIO_VisitTick(bool idle);           // main loop: back to the old frequency when the time is over and idle
+void RADIO_VisitEnd(bool restore);         // stop it now (false = stay where we are)
+void RADIO_VisitSwap(void);                // around saving: the user's own frequency is stored, not the visit
 
-typedef struct
-{
-    uint32_t       Frequency;
-    DCS_CodeType_t CodeType;
-    uint8_t        Code;
-    uint8_t        Padding[2];
-} FREQ_Config_t;
-
-typedef struct VFO_Info_t
-{
-    FREQ_Config_t  freq_config_RX;
-    FREQ_Config_t  freq_config_TX;
-
-    // this is for a purpose of the FrequencyReverse function
-    // it points to freq_config_RX normally and to freq_config_TX if reverse function is active
-    //
-    FREQ_Config_t *pRX;
-
-    // this is for a purpose of the FrequencyReverse function
-    // it points to freq_config_TX normally and to freq_config_RX if reverse function is active
-    FREQ_Config_t *pTX;
-
-    uint32_t       TX_OFFSET_FREQUENCY;
-    uint16_t       StepFrequency;
-
-    uint8_t        CHANNEL_SAVE;
-
-    uint8_t        TX_OFFSET_FREQUENCY_DIRECTION;
-
-    uint8_t        SquelchOpenRSSIThresh;
-    uint8_t        SquelchOpenNoiseThresh;
-    uint8_t        SquelchCloseGlitchThresh;
-    uint8_t        SquelchCloseRSSIThresh;
-    uint8_t        SquelchCloseNoiseThresh;
-    uint8_t        SquelchOpenGlitchThresh;
-
-    STEP_Setting_t STEP_SETTING;
-    uint8_t        TX_LOCK;
-    uint8_t        OUTPUT_POWER;
-    uint8_t        TXP_CalculatedSetting;
-    bool           FrequencyReverse;
-
-    uint8_t        SCRAMBLING_TYPE;
-    uint8_t        CHANNEL_BANDWIDTH;
-
-    uint8_t        SCANLIST1_PARTICIPATION;
-    uint8_t        SCANLIST2_PARTICIPATION;
-    uint8_t        SCANLIST3_PARTICIPATION;
-
-    uint8_t        Band;
-#ifdef ENABLE_DTMF_CALLING
-    uint8_t        DTMF_DECODING_ENABLE;
-#endif
-    PTT_ID_t       DTMF_PTT_ID_TX_MODE;
-
-    uint8_t        BUSY_CHANNEL_LOCK;
-
-    ModulationMode_t    Modulation;
-
-    uint8_t        Compander;
-
-    char           Name[16];
-} VFO_Info_t;
-
-// Settings of the main VFO that is selected by the user
-// The pointer follows gEeprom.TX_VFO index
-extern VFO_Info_t    *gTxVfo;
-
-// Settings of the actual VFO that is now used for RX,
-// It is being alternated by dual watch, and flipped by crossband
-// The pointer follows gEeprom.RX_VFO
-extern VFO_Info_t    *gRxVfo;
-
-// Equal to gTxVfo unless dual watch changes it on incomming transmition (this can only happen when XB off and DW on)
-extern VFO_Info_t    *gCurrentVfo;
-
-extern DCS_CodeType_t gCurrentCodeType;
-
-extern VfoState_t     VfoState[2];
-
-bool     RADIO_CheckValidChannel(uint16_t channel, bool checkScanList, uint8_t scanList);
-uint8_t  RADIO_FindNextChannel(uint8_t ChNum, int8_t Direction, bool bCheckScanList, uint8_t RadioNum);
-void     RADIO_InitInfo(VFO_Info_t *pInfo, const uint8_t ChannelSave, const uint32_t Frequency);
-void     RADIO_ConfigureChannel(const unsigned int VFO, const unsigned int configure);
-void     RADIO_ConfigureSquelchAndOutputPower(VFO_Info_t *pInfo);
-void     RADIO_ApplyOffset(VFO_Info_t *pInfo);
-void     RADIO_SelectVfos(void);
-void     RADIO_SetupRegisters(bool switchToForeground);
-#ifdef ENABLE_NOAA
-    void RADIO_ConfigureNOAA(void);
-#endif
-void     RADIO_SetTxParameters(void);
-void     RADIO_SetupAGC(bool listeningAM, bool disable);
-void     RADIO_SetModulation(ModulationMode_t modulation);
-void     RADIO_SetVfoState(VfoState_t State);
-void     RADIO_PrepareTX(void);
-void     RADIO_SendCssTail(void);
-void     RADIO_PrepareCssTX(void);
-void     RADIO_SendEndOfTransmission(void);
+uint16_t RADIO_BatteryVoltage(void);   // 10 mV units, 790 = 7.90 V
+uint8_t  RADIO_BatteryPercent(uint16_t voltage);
 
 #endif
